@@ -1,0 +1,12 @@
+{
+  "name": "Mutabaah Amal",
+  "short_name": "Mutabaah",
+  "description": "Checklist amalan harian & analitik konsistensi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F7F5FF",
+  "theme_color": "#5B34D6",
+  "lang": "ms",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

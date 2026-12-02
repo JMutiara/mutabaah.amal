@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ms" data-theme="light">
+<!-- Mutabaah Amal v2 · Frontend statik (GitHub Pages) · Backend: Google Apps Script REST API -->
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#5B34D6">
+  <title>Mutabaah Amal — Checklist Amalan Harian</title>
+  <meta name="description" content="Mutabaah Amal: sistem checklist amalan harian dan analitik konsistensi untuk kumpulan.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mutabaah Amal">
+  <!-- Sambungan awal ke pelayan API (DNS + TLS siap sebelum permintaan pertama) -->
+  <link rel="preconnect" href="https://script.google.com">
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Fon dimuat TANPA menyekat paparan (fon sistem dipapar dahulu, Inter menggantikannya sebaik tiba) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,600;1,700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,600;1,700&display=swap"></noscript>
+  <script>
+    /* Tema dipasang SEBELUM CSS dilukis — elak kilatan putih dalam mod gelap */
+    (function () { try { var t = JSON.parse(localStorage.getItem('ma_theme') || 'null'); if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.setAttribute('data-theme', t); } catch (e) { } })();
+  </script>
+  <link rel="stylesheet" href="css/style.css?v=2.1.0">
+  <!-- Skrip dalam <head> dengan defer: dimuat turun selari, dijalankan mengikut urutan selepas HTML siap -->
+  <script src="js/config.js?v=2.1.0" defer></script>
+  <script src="js/core.js?v=2.1.0" defer></script>
+  <script src="js/api.js?v=2.1.0" defer></script>
+  <script src="js/admin.js?v=2.1.0" defer></script>
+  <script src="js/app.js?v=2.1.0" defer></script>
+</head>
+<body class="booting">
+  <div id="netbar" class="netbar" aria-hidden="true"></div>
+
+  <!-- ═════════ SPLASH (hanya beberapa milisaat semasa JS memulakan) ═════════ -->
+  <div id="splash" class="splash" aria-hidden="true"><span class="logo logo--lg">MA</span><span class="splash-bar"></span></div>
+
+  <!-- ═════════ PANDANGAN AWAM: LOG MASUK & DAFTAR ═════════ -->
+  <div id="authView" class="auth" hidden>
+    <!-- Log Masuk -->
+    <section id="v-login" class="auth-card" aria-labelledby="loginTitle">
+      <div class="auth-head">
+        <span class="logo logo--soft logo--lg">MA</span>
+        <div class="eyebrow">SISTEM CHECKLIST AMALAN HARIAN</div>
+        <div class="brand-title">MUTABAAH AMAL</div>
+        <span class="chip chip--primary" id="loginGroup">MODUL PENGESAHAN</span>
+      </div>
+      <hr class="divider">
+      <h1 class="h-title" id="loginTitle">Log Masuk</h1>
+      <p class="muted mb-16">Masukkan nama panggilan dan kata laluan anda untuk meneruskan rekod amalan harian.</p>
+      <div id="loginAlert" class="alert alert--danger" role="alert" hidden><i data-ic="alert"></i><span></span></div>
+      <div id="setupAlert" class="alert alert--info" role="status" hidden><i data-ic="info"></i><span>Aplikasi belum dipasang. Pemilik perlu menjalankan <b>setupAppEnvironment()</b> di editor Apps Script.</span></div>
+      <form id="loginForm" novalidate autocomplete="on">
+        <div class="field">
+          <label for="lgNick">Nama Panggilan</label>
+          <input class="input" id="lgNick" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="cth: ahmad_firdaus">
+          <div class="hint">Gunakan nama panggilan yang didaftarkan bersama admin kumpulan.</div>
+        </div>
+        <div class="field">
+          <label for="lgPass">Kata Laluan</label>
+          <div class="input-wrap">
+            <input class="input" id="lgPass" type="password" name="password" autocomplete="current-password" required placeholder="••••••••">
+            <button type="button" class="reveal" data-reveal="lgPass">Papar</button>
+          </div>
+        </div>
+        <label class="check-row"><input type="checkbox" id="lgIngat" checked><span class="cbox"></span><span>Ingat sesi saya</span></label>
+        <button type="submit" class="btn btn-primary btn-block btn-lg" id="lgBtn">Log Masuk <i data-ic="arrowR"></i></button>
+      </form>
+      <div class="or"><span>ATAU</span></div>
+      <p class="center" id="toDaftarRow">Belum mendaftar? <button type="button" class="link strong" data-auth="daftar">Daftar di sini</button></p>
+      <div class="note"><i data-ic="info"></i><span>Lupa kata laluan? Sila hubungi admin kumpulan anda untuk penetapan semula.</span></div>
+    </section>
+
+    <!-- Daftar -->
+    <section id="v-daftar" class="auth-card auth-card--wide" aria-labelledby="daftarTitle" hidden>
+      <span class="tile tile--grad"><i data-ic="userPlus"></i></span>
+      <h1 class="h-title mt-16" id="daftarTitle">Daftar Ahli Baharu</h1>
+      <p class="muted mb-16">Sertai komuniti Mutabaah Amal untuk mula merekod amalan harian anda.</p>
+      <div id="daftarAlert" class="alert alert--danger" role="alert" hidden><i data-ic="alert"></i><span></span></div>
+      <form id="daftarForm" novalidate>
+        <div class="field">
+          <label for="dfNama">Nama Penuh</label>
+          <input class="input" id="dfNama" autocomplete="name" required maxlength="80" placeholder="Contoh: Ahmad Firdaus bin Abdullah">
+          <div class="err" data-err="nama"></div>
+        </div>
+        <div class="field">
+          <label for="dfNick" class="label-row"><span>Nama Panggilan</span><span class="label-aside">Mesti unik</span></label>
+          <input class="input" id="dfNick" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="30" placeholder="Contoh: Firdaus">
+          <div class="err" data-err="nick"></div>
+        </div>
+        <div class="field">
+          <span class="label">Jantina</span>
+          <div class="radio-cards" role="radiogroup" aria-label="Jantina">
+            <label class="radio-card"><input type="radio" name="dfJantina" value="L"><span>Lelaki</span><span class="rdot"></span></label>
+            <label class="radio-card"><input type="radio" name="dfJantina" value="P"><span>Perempuan</span><span class="rdot"></span></label>
+          </div>
+          <div class="err" data-err="jantina"></div>
+        </div>
+        <div class="field">
+          <label for="dfEmel" class="label-row"><span>Emel</span><span class="label-aside">Untuk peringatan mingguan</span></label>
+          <input class="input" id="dfEmel" type="email" autocomplete="email" required placeholder="nama@emel.com">
+          <div class="err" data-err="emel"></div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="dfPass">Kata Laluan</label>
+            <div class="input-wrap"><input class="input" id="dfPass" type="password" autocomplete="new-password" required minlength="8" placeholder="Minimum 8 aksara"><button type="button" class="reveal" data-reveal="dfPass">Papar</button></div>
+          </div>
+          <div class="field">
+            <label for="dfPass2">Sahkan Kata Laluan</label>
+            <div class="input-wrap"><input class="input" id="dfPass2" type="password" autocomplete="new-password" required placeholder="Ulang kata laluan"><button type="button" class="reveal" data-reveal="dfPass2">Papar</button></div>
+          </div>
+        </div>
+        <div class="strength" id="dfStrength"><div class="strength-bar"><span></span></div><span class="strength-lbl"></span></div>
+        <div class="err" data-err="pass"></div>
+        <label class="check-row"><input type="checkbox" id="dfOptin" checked><span class="cbox"></span><span>Saya mahu menerima emel peringatan mingguan</span></label>
+        <div class="note"><i data-ic="lock"></i><span>Data amalan adalah peribadi antara anda dan admin kumpulan sahaja.</span></div>
+        <button type="submit" class="btn btn-primary btn-block btn-lg" id="dfBtn">Daftar Akaun <i data-ic="arrowR"></i></button>
+      </form>
+      <p class="center mt-16 muted">Sudah mempunyai akaun? <button type="button" class="link strong" data-auth="login">Log masuk</button></p>
+    </section>
+  </div>
+
+  <!-- ═════════ APLIKASI (selepas log masuk) ═════════ -->
+  <div id="appView" class="app" hidden>
+
+    <!-- Bar sisi: tetap (admin, desktop) / laci (mudah alih) -->
+    <aside id="sidebar" class="sidebar" aria-label="Navigasi utama">
+      <div class="sb-brand"><span class="logo">MA</span><span>MUTABAAH AMAL</span>
+        <button class="icon-btn sb-close" data-act="drawer-close" aria-label="Tutup menu"><i data-ic="x"></i></button></div>
+      <nav class="sb-nav">
+        <div class="admin-only">
+          <div class="sb-label">ADMIN</div>
+          <button class="sb-link" data-go="dashboard"><i data-ic="dashboard"></i><span>Dashboard</span></button>
+          <button class="sb-link" data-go="individu"><i data-ic="userSearch"></i><span>Analisis Individu</span></button>
+          <button class="sb-link" data-go="amalan"><i data-ic="listChecks"></i><span>Urus Amalan</span></button>
+          <button class="sb-link" data-go="ahli"><i data-ic="users"></i><span>Urus Ahli</span></button>
+          <button class="sb-link" data-go="laporan"><i data-ic="barChart"></i><span>Laporan</span></button>
+          <button class="sb-link" data-go="tetapan"><i data-ic="settings"></i><span>Tetapan</span></button>
+        </div>
+        <div class="sb-label admin-only">AHLI (TINDAKAN SENDIRI)</div>
+        <div class="sb-label member-only">MENU</div>
+        <button class="sb-link" data-go="tanda"><i data-ic="checkCircle"></i><span class="admin-only">Tanda Harian Saya</span><span class="member-only">Tanda Harian</span></button>
+        <button class="sb-link" data-go="analisis"><i data-ic="lineChart"></i><span>Analisis Saya</span></button>
+        <button class="sb-link" data-go="profil"><i data-ic="user"></i><span>Profil</span></button>
+      </nav>
+      <div class="sb-foot">
+        <button class="sb-link" data-act="theme"><i data-ic="moon" class="theme-ic"></i><span class="theme-lbl">Mod Gelap</span></button>
+        <button class="sb-link" data-act="logout"><i data-ic="logout"></i><span>Log Keluar</span></button>
+      </div>
+    </aside>
+    <div class="scrim" data-act="drawer-close"></div>
+
+    <div class="app-main">
+      <!-- Bar atas -->
+      <header class="topbar">
+        <button class="icon-btn tb-menu" data-act="drawer" aria-label="Buka menu"><i data-ic="menu"></i></button>
+        <button class="tb-brand" data-go="home" aria-label="Laman utama"><span class="logo">MA</span><span>MUTABAAH AMAL</span></button>
+        <nav class="tb-tabs member-only" aria-label="Menu ahli">
+          <button data-go="tanda">Tanda Harian</button>
+          <button data-go="analisis">Analisis Saya</button>
+          <button data-go="profil">Profil</button>
+        </nav>
+        <div class="tb-crumb admin-only"><span>Sistem</span><span class="crumb-sep">›</span><span id="crumb">Konsol Pengurusan</span><span class="chip chip--primary chip--sm">ADMIN</span></div>
+        <div class="tb-right">
+          <span class="sync js-sync" data-state="saved" aria-live="polite"></span>
+          <span class="sys-ok admin-only"><span class="dot dot--ok"></span>Sistem Aktif</span>
+          <button class="icon-btn tb-theme" data-act="theme" aria-label="Tukar tema"><i data-ic="moon" class="theme-ic"></i></button>
+          <button class="tb-user" data-go="profil" aria-label="Profil saya"><span class="avatar avatar--solid" id="tbAvatar"><i data-ic="user"></i></span><span class="tb-name" id="tbName"></span></button>
+          <button class="tb-logout member-only" data-act="logout">Log Keluar</button>
+        </div>
+      </header>
+
+      <main id="main" class="main">
+        <!-- ─── 1. TANDA HARIAN ─── -->
+        <section class="view" id="view-tanda" aria-label="Tanda Harian">
+          <div class="wrap wrap--narrow">
+            <div class="card datenav">
+              <button class="dn-btn" data-act="day-prev" aria-label="Hari sebelum"><i data-ic="chevL"></i><span>Hari Sebelum</span></button>
+              <label class="dn-date" for="dnInput">
+                <i data-ic="calendar"></i><span id="dnLabel">—</span><span class="badge-today" id="dnToday">HARI INI</span>
+                <input type="date" id="dnInput" class="dn-input" aria-label="Pilih tarikh">
+              </label>
+              <button class="dn-btn" data-act="day-next" aria-label="Hari selepas"><span>Hari Selepas</span><i data-ic="chevR"></i></button>
+            </div>
+            <div class="mobile-only row-between sum-label"><span class="eyebrow">RINGKASAN HARIAN</span><span class="sync-chip js-sync" data-state="saved"></span></div>
+            <div class="banner" id="tdBanner"></div>
+            <div class="card summary" id="tdSummary"></div>
+            <div class="seg seg--full mobile-only" id="tdFilter" role="tablist"></div>
+            <div class="amal-list" id="tdList" role="list"></div>
+            <div class="card month-sum" id="tdMonth"></div>
+          </div>
+        </section>
+
+        <!-- ─── 2. ANALISIS SAYA ─── -->
+        <section class="view" id="view-analisis" aria-label="Analisis Saya">
+          <div class="wrap">
+            <div class="card page-head">
+              <div><div class="eyebrow">RINGKASAN PRESTASI</div><h1 class="h1">Analisis <em>Saya</em></h1></div>
+              <div class="head-tools">
+                <select class="select select--pill" id="anMonth" aria-label="Bulan"></select>
+                <select class="select select--pill" id="anYear" aria-label="Tahun"></select>
+                <div class="seg" id="anMode" role="tablist"><button data-v="bulanan" class="on">Bulanan</button><button data-v="tahunan">Tahunan</button></div>
+                <button class="btn btn-soft" data-act="an-csv"><i data-ic="download"></i>Muat Turun Data (CSV)</button>
+              </div>
+            </div>
+            <div id="anBody"></div>
+          </div>
+        </section>
+
+        <!-- ─── 3. PROFIL ─── -->
+        <section class="view" id="view-profil" aria-label="Profil">
+          <div class="wrap wrap--mid"><div class="card profile" id="pfBody"></div></div>
+        </section>
+
+        <!-- ─── 4. DASHBOARD ADMIN ─── -->
+        <section class="view admin-only" id="view-dashboard" aria-label="Dashboard">
+          <div class="wrap wrap--wide">
+            <div class="page-title-row">
+              <div>
+                <div class="eyebrow-row"><span class="eyebrow">RINGKASAN EKSEKUTIF</span><span class="chip chip--success chip--sm" id="dbFresh"><span class="dot dot--ok"></span>Data segar</span></div>
+                <h1 class="h1">Dashboard Analisis <em>Keseluruhan</em></h1>
+              </div>
+              <div class="muted small" id="dbUpdated"><i data-ic="clock"></i><span>—</span></div>
+            </div>
+            <div class="card filterbar" id="dbFilter"></div>
+            <div id="dbBody"></div>
+          </div>
+        </section>
+
+        <!-- ─── 5. ANALISIS INDIVIDU ─── -->
+        <section class="view admin-only" id="view-individu" aria-label="Analisis Individu">
+          <div class="wrap wrap--wide">
+            <div class="page-title-row">
+              <div><div class="eyebrow eyebrow--primary">PEMANTAUAN PRESTASI AHLI</div><h1 class="h1">Analisis <em>Individu</em></h1></div>
+              <div class="head-tools">
+                <button class="btn btn-white" data-act="ind-pdf"><i data-ic="fileText" class="ic-danger"></i>Muat Turun PDF</button>
+                <button class="btn btn-white" data-act="ind-sheet"><i data-ic="fileSheet" class="ic-success"></i>Muat Turun Sheets / Excel</button>
+              </div>
+            </div>
+            <div class="card ind-filter" id="indFilter"></div>
+            <div id="indBody"></div>
+          </div>
+        </section>
+
+        <!-- ─── 6. URUS AMALAN ─── -->
+        <section class="view admin-only" id="view-amalan" aria-label="Urus Amalan">
+          <div class="wrap wrap--wide">
+            <div class="page-title-row">
+              <div><div class="eyebrow eyebrow--primary">01 / PENGURUSAN KURIKULUM AMALAN</div><h1 class="h1">Urus Senarai Amalan Mutabaah</h1></div>
+              <button class="btn btn-primary" data-act="am-add"><i data-ic="plus"></i>Tambah Amalan Baharu</button>
+            </div>
+            <div class="banner banner--box"><span class="tile tile--soft tile--sm"><i data-ic="info"></i></span><span class="grow">Penghapusan item adalah secara arkib supaya sejarah penandaan ahli kekal.</span><span class="chip chip--white chip--sm">INTEGRITI DATA</span></div>
+            <div class="toolbar" id="amToolbar"></div>
+            <div class="card table-card" id="amTable"></div>
+          </div>
+        </section>
+
+        <!-- ─── 7. URUS AHLI ─── -->
+        <section class="view admin-only" id="view-ahli" aria-label="Urus Ahli">
+          <div class="wrap wrap--wide">
+            <div class="page-title-row">
+              <div class="title-inline"><h1 class="h1">Urus Ahli Kumpulan</h1><span class="chip chip--primary" id="ahCount">— AHLI BERDAFTAR</span></div>
+              <button class="btn btn-white" data-act="ah-csv"><i data-ic="download"></i>Eksport Senarai CSV</button>
+            </div>
+            <div class="card filterbar" id="ahFilter"></div>
+            <div class="card table-card" id="ahTable"></div>
+          </div>
+        </section>
+
+        <!-- ─── 8. LAPORAN ─── -->
+        <section class="view admin-only" id="view-laporan" aria-label="Laporan">
+          <div class="wrap wrap--wide">
+            <div class="page-title-row">
+              <div>
+                <div class="eyebrow-row"><span class="eyebrow eyebrow--primary">KONSOL ANALITIK</span><span class="dot dot--muted"></span><span class="eyebrow">EKSPORT &amp; ARKIB</span></div>
+                <h1 class="h1">Jana &amp; Muat Turun Laporan</h1>
+                <p class="muted">Konfigurasi parameter laporan prestasi amalan harian ahli untuk tujuan semakan dan rekod rasmi.</p>
+              </div>
+              <span class="chip chip--white chip--lg" id="lpDrive"><i data-ic="cloud"></i>Google Drive Disambung</span>
+            </div>
+            <div class="card steps" id="lpSteps"></div>
+            <div class="card" id="lpArchive"></div>
+            <div class="grid-cards g2 mt-24" id="lpInfo"></div>
+          </div>
+        </section>
+
+        <!-- ─── 9. TETAPAN ─── -->
+        <section class="view admin-only" id="view-tetapan" aria-label="Tetapan">
+          <div class="wrap wrap--mid">
+            <div class="page-title-row"><div><div class="eyebrow eyebrow--primary">KONFIGURASI SISTEM</div><h1 class="h1">Tetapan <em>Aplikasi</em></h1></div></div>
+            <div class="card" id="ttBody"></div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="foot">© <span id="footYear">2026</span> Mutabaah Amal. Hak cipta terpelihara.</footer>
+    </div>
+
+    <!-- Navigasi bawah (mudah alih) -->
+    <nav class="bottomnav" aria-label="Navigasi bawah">
+      <button data-go="tanda"><i data-ic="checkCircle"></i><span>Tanda Harian</span></button>
+      <button data-go="analisis" id="bnAnalisis"><i data-ic="barChart2"></i><span>Analisis</span></button>
+      <button data-go="profil"><i data-ic="userCircle"></i><span>Profil</span></button>
+    </nav>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+  <script>
+    /* Service worker: kulit aplikasi (HTML/CSS/JS/fon) disimpan dalam peranti → dibuka serta-merta, malah ketika talian lemah */
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });
+  </script>
+
+</body>
+</html>
