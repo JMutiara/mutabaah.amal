@@ -39,15 +39,33 @@ const D = {
   dm(ds) { return (+ds.slice(8)) + ' ' + BLN[+ds.slice(5, 7) - 1]; },
   time(hm) { if (!hm || hm.length < 4) return ''; const h = +hm.slice(0, 2), m = hm.slice(2, 4); const h12 = h % 12 === 0 ? 12 : h % 12; return pad(h12) + ':' + m + ' ' + (h < 12 ? 'PG' : 'PTG'); },
   dt(s) { if (!s) return '—'; const d = s.slice(0, 10), t = s.slice(11, 16); return (d === S.today ? 'Hari ini' : D.short(d)) + (t ? ', ' + D.time(t.replace(':', '')) : ''); },
+  /** Tarikh "hari ini" (yyyy-MM-dd) pada zon masa kumpulan (Tetapan › Zon Masa, lalai Africa/Cairo). */
   todayTz() {
-    try { return new Intl.DateTimeFormat('en-CA', { timeZone: S.cfg.ZonMasa || 'Asia/Kuala_Lumpur', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
-    catch (e) { const n = new Date(); return n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate()); }
+    try { const p = tzParts(); if (p.year) return p.year + '-' + p.month + '-' + p.day; } catch (e) { }
+    const n = new Date(); return n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate());
   },
+  /** Masa sekarang (HHmm) pada zon masa kumpulan — dicap pada setiap amalan yang ditanda. */
   nowHM() {
-    try { return new Intl.DateTimeFormat('en-GB', { timeZone: S.cfg.ZonMasa || 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).replace(':', ''); }
-    catch (e) { const n = new Date(); return pad(n.getHours()) + pad(n.getMinutes()); }
+    try { const p = tzParts(); if (p.hour) return pad(+p.hour % 24) + p.minute; } catch (e) { }
+    const n = new Date(); return pad(n.getHours()) + pad(n.getMinutes());
   }
 };
+/* Zon masa: formatter Intl dibina SEKALI bagi setiap zon dan diguna semula (membina formatter
+   baharu setiap kali menanda adalah operasi paling mahal di sini). formatToParts → tidak
+   bergantung pada susunan tarikh locale pelayar. Waktu musim panas Mesir diurus oleh pelayar. */
+const ZON_LALAI = 'Africa/Cairo';
+const TZF = {};
+function tzParts() {
+  const z = (S.cfg && S.cfg.ZonMasa) || ZON_LALAI;
+  let f = TZF[z];
+  if (!f) {
+    const opt = zon => new Intl.DateTimeFormat('en-GB', { timeZone: zon, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    try { f = opt(z); } catch (e) { f = TZF[ZON_LALAI] || opt(ZON_LALAI); }   // nama zon tidak sah → guna lalai
+    TZF[z] = f;
+  }
+  const o = {}; f.formatToParts(new Date()).forEach(x => { o[x.type] = x.value; });
+  return o;
+}
 const initials = nama => String(nama || '?').split(/\s+/).filter(w => w && !/^(bin|binti|bt|b\.|a\/l|a\/p)$/i.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 const fmtPct = (v, dec = 0) => v === null || v === undefined || isNaN(v) ? '–' : (dec ? Number(v).toFixed(dec) : Math.round(v)) + '%';
 

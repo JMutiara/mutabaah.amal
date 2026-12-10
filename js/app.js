@@ -6,7 +6,9 @@
 // ════════ 4. BOOT, LOG MASUK, DAFTAR, LOG KELUAR ════════
 function hydrate(b) {
   S.me = b.me; S.cfg = b.cfg || {}; S.amalan = b.amalan || []; S.kategori = b.kategori || KAT_DEFAULT; S.years = b.years || [];
+  const lama = S.today;
   S.today = D.todayTz(); S.meVer++;
+  if (lama && S.date === lama && S.today !== lama) S.date = S.today;   // zon masa berubah → kekal pada "hari ini"
   const y = String(b.year);
   Object.keys(S.marks).forEach(d => { if (d.slice(0, 4) === y) delete S.marks[d]; });
   Object.assign(S.marks, b.marks || {});
@@ -640,6 +642,10 @@ function init() {
     S.token = tok;
     const q = LS.get('ma_q', { uid: '', ops: [] });
     S.queue = q && q.uid === boot.me.id ? (q.ops || []) : [];
+    // v2.2: zon masa kini Africa/Cairo. Salinan peranti dari v2.1 masih menyimpan Kuala Lumpur —
+    // betulkan SEKALI supaya paparan pertama terus tepat (pelayan mengesahkan sejurus kemudian).
+    if (!LS.get('ma_zon') && boot.cfg && boot.cfg.ZonMasa === 'Asia/Kuala_Lumpur') boot.cfg.ZonMasa = 'Africa/Cairo';
+    LS.set('ma_zon', 1);
     hydrate(boot); S.date = S.today;
     if (boot.me.role === 'admin') admLoad(); // data admin terakhir dari peranti → semua menu serta-merta
     enterApp();

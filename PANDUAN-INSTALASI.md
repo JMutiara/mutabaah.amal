@@ -1,4 +1,4 @@
-# Mutabaah Amal v2.1 — Panduan Instalasi
+# Mutabaah Amal v2.2 — Panduan Instalasi
 ### Backend: Google Apps Script (REST API) · Frontend: GitHub Pages
 
 ```
@@ -16,6 +16,27 @@ Anda menerima **3 jenis fail**:
 | `Kode.gs` (+ `appsscript.json` pilihan) | Ditampal ke **editor Apps Script** — JANGAN dimuat naik ke GitHub |
 | `mutabaah-amal.zip` | Diekstrak → folder itu dimuat naik ke **GitHub Pages** |
 | `PANDUAN-INSTALASI.md` | Panduan ini (salinan juga ada dalam ZIP) |
+
+---
+
+## 🕒 Naik taraf v2.1 → v2.2 (zon masa Africa/Cairo)
+
+Hanya zon masa yang diubah: tarikh "hari ini" dan semua masa yang direkod kini ikut **waktu Kaherah** (termasuk waktu musim panas Mesir, secara automatik). Kelajuan, rupa, menu dan data kekal sama.
+
+1. **Backend:** buka projek Apps Script → `Kode` → Ctrl+A → tampal **`Kode.gs` v2.2** → Simpan.
+   - *(Disyorkan)* ⚙️ **Project Settings** → **Time zone** → pilih **Cairo** (GMT+02:00). Atau buka `appsscript.json` dan tukar `"timeZone"` kepada `"Africa/Cairo"`.
+   - **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**. URL `/exec` kekal sama.
+   - **Tidak perlu** menjalankan apa-apa fungsi. Kali pertama aplikasi dibuka, backend menukar sendiri **sekali sahaja**: Tetapan › Zon Masa, zon masa Google Sheets, dan jadual emel mingguan & sandaran (kini ikut jam Kaherah).
+2. **Frontend:** ekstrak ZIP baharu → salin **`GAS_URL` lama** anda ke `js/config.js` yang baharu → salin semua fail ke folder repo `mutabaah-amal` anda (timpa fail lama) → push:
+   ```bash
+   git add .
+   git commit -m "v2.2 - zon masa Africa/Cairo"
+   git push
+   ```
+3. **Semak:** `URL_EXEC?action=ping` → `"versi":"2.2.0"`. Dalam aplikasi: **Tetapan › Zon Masa** = `Africa/Cairo`, dan **Tanda Harian** menunjukkan tarikh hari ini di Mesir.
+
+> **Rekod lama:** cap masa yang direkod sebelum naik taraf kekal dalam waktu Malaysia seperti asalnya. Tarikh setiap amalan tidak terjejas.
+> Zon masa boleh ditukar bila-bila masa di **Tetapan › Zon Masa** (nama zon IANA, contohnya `Africa/Cairo`). Pilihan anda tidak akan ditimpa.
 
 ---
 
@@ -65,7 +86,7 @@ Data kekal — tiada migrasi data diperlukan. Gunakan **projek Apps Script yang 
 
 1. Buka **https://script.google.com** → **Projek Baharu** → namakan "Mutabaah Amal".
 2. Namakan semula `Code.gs` → **`Kode`**, tampal seluruh kandungan **`Kode.gs`**, Simpan.
-3. *(Pilihan, untuk zon masa Malaysia)* ⚙️ **Project Settings** → tandakan **Show "appsscript.json"** → buka `appsscript.json` → tampal kandungan fail `appsscript.json`.
+3. *(Disyorkan, untuk zon masa Mesir — Africa/Cairo)* ⚙️ **Project Settings** → tandakan **Show "appsscript.json"** → buka `appsscript.json` → tampal kandungan fail `appsscript.json`.
 4. Pilih **`setupAppEnvironment`** → **▶ Run** → **Review permissions** → benarkan Drive, Sheets, Gmail.
 5. Buka **Execution log** dan **catat kata laluan admin** (dipapar sekali sahaja):
    ```
@@ -82,7 +103,7 @@ Data kekal — tiada migrasi data diperlukan. Gunakan **projek Apps Script yang 
 
 Buka di tab baharu: `URL_EXEC_ANDA?action=ping` → mesti nampak
 ```json
-{"success":true,"data":{"app":"Mutabaah Amal","versi":"2.1.0",...},"message":"pong"}
+{"success":true,"data":{"app":"Mutabaah Amal","versi":"2.2.0",...},"message":"pong"}
 ```
 Jika nampak halaman log masuk Google → akses deployment bukan "Anyone". Ulang A2 langkah 6.
 
@@ -184,9 +205,9 @@ git add .
 git commit -m "Penerangan perubahan"
 git push
 ```
-Jika mengubah fail dalam `css/` atau `js/`, naikkan nombor versi di **dua tempat** dengan nombor yang sama, contohnya `2.1.0` → `2.1.1`:
-1. `index.html` — semua `?v=2.1.0`
-2. `sw.js` — baris `const VERSI = '2.1.0';`
+Jika mengubah fail dalam `css/` atau `js/`, naikkan nombor versi di **dua tempat** dengan nombor yang sama, contohnya `2.2.0` → `2.2.1`:
+1. `index.html` — semua `?v=2.2.0`
+2. `sw.js` — baris `const VERSI = '2.2.0';`
 
 Pengguna yang sedang membuka aplikasi akan nampak toast **"Versi baharu tersedia — Muat semula"**. Laman masih versi lama? Tekan **Ctrl+Shift+R**.
 
@@ -219,6 +240,7 @@ Pengguna yang sedang membuka aplikasi akan nampak toast **"Versi baharu tersedia
 - **Tiada `google.script.run`, tiada iframe, tiada HtmlService.** Semua komunikasi melalui `fetch()` dengan `Content-Type: text/plain` (permintaan "simple" → tiada CORS preflight).
 - **Token sesi** (HMAC-SHA256, gelongsor) dihantar dalam **body POST**, tidak pernah dalam URL. Disimpan dalam `localStorage` peranti; dibatalkan apabila kata laluan ditukar/diset semula atau akaun dinyahaktif.
 - **Rahsia** (`SESSION_SECRET`, ID fail) hanya dalam **Script Properties**. Sheet `AppConfig` hanyalah catatan ID (tanpa rahsia). Repository GitHub awam hanya mengandungi kod paparan + URL `/exec`.
+- **Zon masa (v2.2):** satu sumber sahaja — **Tetapan › Zon Masa** (lalai `Africa/Cairo`). Pelayan menggunakannya untuk "hari ini", cap masa rekod, laporan dan jadual emel. Pelayar menggunakan zon yang sama untuk tarikh Tanda Harian dan masa setiap amalan ditanda, jadi tarikh tidak bergantung pada jam atau zon telefon pengguna. Waktu musim panas Mesir diurus secara automatik.
 - **Kelajuan (v2.1):**
   - **Tanpa spinner menunggu.** Setiap halaman dipapar daripada data dalam peranti dahulu (*stale-while-revalidate*), kemudian dikemas kini senyap di latar. Hanya jalur nipis di atas skrin muncul apabila sesuatu benar-benar perlu ditunggu lebih 0.12 s.
   - **Sekali muat, semua sedia.** Log masuk admin membawa sekali dashboard, senarai ahli, laporan dan tetapan. Dashboard dikira untuk Semua/Lelaki/Perempuan serentak. Selepas aplikasi dibuka, ringkasan setahun semua ahli (format padat) dimuat di latar, jadi Analisis Individu dipapar tanpa panggilan pelayan.

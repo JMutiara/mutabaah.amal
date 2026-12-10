@@ -6,7 +6,7 @@
    dan beritahu pengguna "Versi baharu tersedia" apabila fail di GitHub berubah.
    Apabila mengemas kini laman: naikkan VERSI di bawah DAN ?v= dalam index.html.
    ════════════════════════════════════════════════════════════════════ */
-const VERSI = '2.1.0';
+const VERSI = '2.2.0';
 const CACHE = 'mutabaah-' + VERSI;
 const SHELL = ['./', 'index.html', 'favicon.svg', 'manifest.webmanifest',
   'css/style.css?v=' + VERSI, 'js/config.js?v=' + VERSI, 'js/core.js?v=' + VERSI,

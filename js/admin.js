@@ -675,7 +675,7 @@ function renderTetapan() {
   const num = (k, l, min, max) => `<div class="field"><label for="tt_${k}">${l}</label><input class="input" type="number" id="tt_${k}" min="${min}" max="${max}" value="${esc(v(k))}"><div class="hint">${esc(h(k))}</div></div>`;
   $('#ttBody').innerHTML = `<div class="pf-sec"><div class="pf-sec-h"><h3>Identiti &amp; Sasaran</h3></div>
       <div class="grid-2"><div class="field"><label for="tt_NamaKumpulan">Nama Kumpulan</label><input class="input" id="tt_NamaKumpulan" maxlength="60" value="${esc(v('NamaKumpulan'))}"><div class="hint">${esc(h('NamaKumpulan'))}</div></div>
-      <div class="field"><label for="tt_ZonMasa">Zon Masa</label><input class="input" id="tt_ZonMasa" value="${esc(v('ZonMasa'))}"><div class="hint">${esc(h('ZonMasa'))}</div></div>
+      <div class="field"><label for="tt_ZonMasa">Zon Masa</label><input class="input" id="tt_ZonMasa" value="${esc(v('ZonMasa'))}" placeholder="Africa/Cairo" autocomplete="off" spellcheck="false"><div class="hint">${esc(h('ZonMasa'))}</div></div>
       ${num('Sasaran', 'Sasaran Bulanan (%)', 1, 100)}${num('SasaranMinima', 'Sasaran Minima Harian (%)', 1, 100)}</div></div>
     <div class="pf-sec"><div class="pf-sec-h"><h3>Emel Peringatan Mingguan</h3><span class="muted small">Kuota emel baki hari ini: <b>${t.kuotaEmel}</b></span></div>
       <div class="grid-2"><div class="field"><label for="tt_HariEmel">Hari Penghantaran</label><select class="select" id="tt_HariEmel">${HARI.map((d, i) => `<option value="${i}" ${String(i) === String(v('HariEmel')) ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
