@@ -5,7 +5,7 @@
    ════════════════════════════════════════════════════════════════════ */
 window.APP_CONFIG = {
   // ⬇️ Tampal URL Web App Apps Script anda di sini (berakhir dengan /exec)
-  GAS_URL: 'https://script.google.com/macros/s/AKfycbzhUJqt2bLEhDp6Igsy06oSL8TUJwCTDdp78vLQlC-oshFBi29NEt5wQcvS9PceDoJ_RQ/exec',
+  GAS_URL: 'https://script.google.com/macros/s/GANTI_DENGAN_ID_DEPLOYMENT/exec',
 
   // Masa menunggu maksimum setiap permintaan (milisaat)
   TIMEOUT_MS: 30000,
