@@ -79,19 +79,21 @@ function flush() {
   S.syncing = true; setSync('saving');
   const batch = S.queue.slice(0, 300);
   const hidden = document.visibilityState === 'hidden'; // tab ditutup/diminimumkan → keepalive supaya permintaan tidak terputus
-  api('marks.sync', { ops: batch.map(o => ({ d: o.d, a: o.a, c: o.c, v: o.v || '' })) }, { keepalive: hidden }).then(res => {
+  api('marks.sync', { ops: batch.map(o => o.x ? { d: o.d, a: o.a, c: false, x: true } : { d: o.d, a: o.a, c: o.c, v: o.v || '' }) }, { keepalive: hidden }).then(res => {
     S.syncing = false;
     if (!res.success) throw Object.assign(new Error(res.message), { code: res.code });
     S.queue = S.queue.filter(o => batch.indexOf(o) < 0);
     persistQueue();
-    // Selaraskan masa "Ditanda" dengan pelayan, kekalkan perubahan yang masih menunggu
-    Object.keys((res.data && res.data.days) || {}).forEach(d => {
-      const srv = res.data.days[d] || {}, cur = S.marks[d] || {};
+    // Selaraskan masa "Ditanda" (✓ dan ✗) dengan pelayan, kekalkan perubahan yang masih menunggu
+    const dd = (res.data && res.data.days) || {}, dx = (res.data && res.data.daysX) || {};
+    Object.keys(Object.assign({}, dd, dx)).forEach(d => {
       const pend = new Set(S.queue.filter(o => o.d === d).map(o => o.a));
-      const merged = {};
-      Object.keys(srv).forEach(a => { if (!pend.has(a)) merged[a] = srv[a]; });
-      pend.forEach(a => { if (cur[a]) merged[a] = cur[a]; });
-      if (Object.keys(merged).length) S.marks[d] = merged; else delete S.marks[d];
+      [[S.marks, dd[d]], [S.tidak, dx[d]]].forEach(([store, srv0]) => {
+        const srv = srv0 || {}, cur = store[d] || {}, merged = {};
+        Object.keys(srv).forEach(a => { if (!pend.has(a)) merged[a] = srv[a]; });
+        pend.forEach(a => { if (cur[a] !== undefined) merged[a] = cur[a]; });
+        if (Object.keys(merged).length) store[d] = merged; else delete store[d];
+      });
     });
     S.retry = 0; saveBootSoon(); marksChanged();
     if (S.view === 'tanda') $$('#tdList .amal').forEach(r => patchRow(r.dataset.a));
@@ -104,10 +106,18 @@ function flush() {
     scheduleFlush(Math.min(30000, 1500 * Math.pow(2, S.retry)));
   });
 }
+/** Tetapkan keadaan satu amalan pada satu hari: 'y' (✓ dibuat, nilai v) · 'x' (✗ tidak dibuat) · '' (belum). */
+function setMark(d, aid, st, hm, v) {
+  const day = S.marks[d] || (S.marks[d] = {}), dx = S.tidak[d] || (S.tidak[d] = {});
+  if (st === 'y') { day[aid] = [hm || (day[aid] && day[aid][0]) || D.nowHM(), v || '']; delete dx[aid]; }
+  else if (st === 'x') { dx[aid] = hm || D.nowHM(); delete day[aid]; }
+  else { delete day[aid]; delete dx[aid]; }
+  if (!Object.keys(day).length) delete S.marks[d];
+  if (!Object.keys(dx).length) delete S.tidak[d];
+}
 function applyQueue() {
   S.queue.forEach(o => {
-    const day = S.marks[o.d] || (S.marks[o.d] = {});
-    if (o.c) day[o.a] = [(day[o.a] && day[o.a][0]) || o.t || '', o.v || ''];
-    else { delete day[o.a]; if (!Object.keys(day).length) delete S.marks[o.d]; }
+    const prev = (S.marks[o.d] || {})[o.a];
+    setMark(o.d, o.a, o.c ? 'y' : o.x ? 'x' : '', o.c ? ((prev && prev[0]) || o.t || '') : ((S.tidak[o.d] || {})[o.a] || o.t || ''), o.v || '');
   });
 }

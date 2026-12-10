@@ -1,4 +1,4 @@
-# Mutabaah Amal v2.2 — Panduan Instalasi
+# Mutabaah Amal v2.3 — Panduan Instalasi
 ### Backend: Google Apps Script (REST API) · Frontend: GitHub Pages
 
 ```
@@ -16,6 +16,45 @@ Anda menerima **3 jenis fail**:
 | `Kode.gs` (+ `appsscript.json` pilihan) | Ditampal ke **editor Apps Script** — JANGAN dimuat naik ke GitHub |
 | `mutabaah-amal.zip` | Diekstrak → folder itu dimuat naik ke **GitHub Pages** |
 | `PANDUAN-INSTALASI.md` | Panduan ini (salinan juga ada dalam ZIP) |
+
+---
+
+## ✅❌ Naik taraf v2.2 → v2.3 (tanda ✓ Dibuat / ✗ Tidak dibuat + analisis)
+
+Ciri baharu: setiap amalan kini boleh ditanda **✓ Dibuat** atau **✗ Tidak dibuat**, dan semua halaman analisis memaparkan pecahan Dibuat / Tidak dibuat / Belum ditanda. Kelajuan, zon masa dan data sedia ada kekal sama.
+
+1. **Backend:** buka projek Apps Script → `Kode` → Ctrl+A → tampal **`Kode.gs` v2.3** → Simpan → **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**. URL `/exec` kekal sama.
+   - **Tidak perlu** menjalankan apa-apa fungsi. Kali pertama aplikasi dibuka, backend menambah sendiri lajur **Status** pada sheet `Log_<tahun>`, **sekali sahaja**. Semua rekod lama dikira **✓ Dibuat** dan tiada data yang diubah.
+2. **Frontend:** ekstrak ZIP baharu → salin **`GAS_URL` lama** anda ke `js/config.js` yang baharu → salin semua fail ke folder repo `mutabaah-amal` anda (timpa fail lama) → push:
+   ```bash
+   git add .
+   git commit -m "v2.3 - tanda ✓ dibuat / ✗ tidak dibuat"
+   git push
+   ```
+3. **Semak:** `URL_EXEC?action=ping` → `"versi":"2.3.0"`. Buka laman → tekan **Ctrl+Shift+R** sekali (atau klik **Muat semula** pada toast "Versi baharu tersedia").
+
+**Cara menanda (Tanda Harian):**
+
+| Tindakan | Hasil |
+|---|---|
+| Ketik baris amalan (atau kotak di kiri) | **✓ Dibuat** — kotak ungu ✓. Ketik lagi = kosong semula |
+| Tekan butang **✗ Tidak** di hujung baris | **✗ Tidak dibuat** — kotak merah ✗. Tekan lagi = kosong semula |
+| Ketik baris yang bertanda ✗ | Bertukar terus ke ✓ Dibuat |
+| **Tanda baki … sebagai Tidak dibuat** (dalam ringkasan harian) | Semua amalan yang belum ditanda pada hari itu menjadi ✗ sekali gus. Toast **Batal** muncul selama 6 saat |
+
+Semua tanda dipapar serta-merta dan disimpan di latar seperti sebelum ini. Jika rangkaian terputus, tanda kekal dalam peranti dan dihantar semula secara automatik.
+
+**Analisis baharu:**
+
+| Halaman | Yang ditambah |
+|---|---|
+| **Analisis Saya** | Kad *Dibuat vs Tidak Dibuat* (bar bertindan, bilangan & %, kelengkapan penandaan, hari lengkap ditanda). Kad *Amalan Paling Kerap Ditinggalkan* (5 teratas) bersama corak ✗ mengikut hari dalam minggu. *Prestasi Mengikut Amalan* kini dipapar sebagai bar ✓/✗/belum. *Sejarah* ada tapisan status dan lajur Status 3 keadaan. Eksport CSV turut menyertakan status |
+| **Dashboard (admin)** | Kad pecahan kumpulan dan amalan paling kerap ditinggalkan (ikut tapisan Semua/Lelaki/Perempuan & tempoh). Bilangan ✗ pada setiap amalan. Lajur **✓ / ✗** dalam Jadual Prestasi Ahli (boleh disusun). CSV turut menyertakan Tidak dibuat, Belum ditanda dan Kelengkapan |
+| **Analisis Individu** | Kad yang sama untuk ahli yang dipilih, serta bilangan ✗ bagi setiap amalan |
+| **Laporan (Sheets/PDF/CSV)** | Lajur ✓ Dibuat, ✗ Tidak dibuat, Belum ditanda dan Kelengkapan. Matriks harian individu menggunakan ✓ / ✗. Data mentah ada lajur Status |
+| **Emel mingguan** | Ringkasan "✓ dibuat · ✗ tidak dibuat" |
+
+> **Peratus prestasi tidak berubah:** peratus = ✓ dibuat ÷ peluang (hari × amalan aktif). ✗ dan "belum ditanda" sama-sama tidak menambah peratus. Beza kedua-duanya ditunjukkan sebagai **kelengkapan penandaan** = (✓ + ✗) ÷ peluang, iaitu sejauh mana ahli mengisi rekod dengan lengkap.
 
 ---
 
@@ -103,7 +142,7 @@ Data kekal — tiada migrasi data diperlukan. Gunakan **projek Apps Script yang 
 
 Buka di tab baharu: `URL_EXEC_ANDA?action=ping` → mesti nampak
 ```json
-{"success":true,"data":{"app":"Mutabaah Amal","versi":"2.2.0",...},"message":"pong"}
+{"success":true,"data":{"app":"Mutabaah Amal","versi":"2.3.0",...},"message":"pong"}
 ```
 Jika nampak halaman log masuk Google → akses deployment bukan "Anyone". Ulang A2 langkah 6.
 
@@ -205,9 +244,9 @@ git add .
 git commit -m "Penerangan perubahan"
 git push
 ```
-Jika mengubah fail dalam `css/` atau `js/`, naikkan nombor versi di **dua tempat** dengan nombor yang sama, contohnya `2.2.0` → `2.2.1`:
-1. `index.html` — semua `?v=2.2.0`
-2. `sw.js` — baris `const VERSI = '2.2.0';`
+Jika mengubah fail dalam `css/` atau `js/`, naikkan nombor versi di **dua tempat** dengan nombor yang sama, contohnya `2.3.0` → `2.3.1`:
+1. `index.html` — semua `?v=2.3.0`
+2. `sw.js` — baris `const VERSI = '2.3.0';`
 
 Pengguna yang sedang membuka aplikasi akan nampak toast **"Versi baharu tersedia — Muat semula"**. Laman masih versi lama? Tekan **Ctrl+Shift+R**.
 
@@ -240,6 +279,7 @@ Pengguna yang sedang membuka aplikasi akan nampak toast **"Versi baharu tersedia
 - **Tiada `google.script.run`, tiada iframe, tiada HtmlService.** Semua komunikasi melalui `fetch()` dengan `Content-Type: text/plain` (permintaan "simple" → tiada CORS preflight).
 - **Token sesi** (HMAC-SHA256, gelongsor) dihantar dalam **body POST**, tidak pernah dalam URL. Disimpan dalam `localStorage` peranti; dibatalkan apabila kata laluan ditukar/diset semula atau akaun dinyahaktif.
 - **Rahsia** (`SESSION_SECRET`, ID fail) hanya dalam **Script Properties**. Sheet `AppConfig` hanyalah catatan ID (tanpa rahsia). Repository GitHub awam hanya mengandungi kod paparan + URL `/exec`.
+- **Tanda ✓ / ✗ (v2.3):** setiap (tarikh, ahli, amalan) mempunyai **satu baris sahaja** dalam `Log_<tahun>` dengan lajur **Status** = `DIBUAT` atau `TIDAK`. Tiada baris = belum ditanda. Menukar ✓ ⇄ ✗ hanya mengemas kini baris yang sama. Cache pelayan menyimpan ✓ (`mk_`) dan ✗ (`mx_`) secara berasingan, jadi semua kiraan peratus sedia ada tidak berubah dan analisis ✗ tidak menambah panggilan pelayan.
 - **Zon masa (v2.2):** satu sumber sahaja — **Tetapan › Zon Masa** (lalai `Africa/Cairo`). Pelayan menggunakannya untuk "hari ini", cap masa rekod, laporan dan jadual emel. Pelayar menggunakan zon yang sama untuk tarikh Tanda Harian dan masa setiap amalan ditanda, jadi tarikh tidak bergantung pada jam atau zon telefon pengguna. Waktu musim panas Mesir diurus secara automatik.
 - **Kelajuan (v2.1):**
   - **Tanpa spinner menunggu.** Setiap halaman dipapar daripada data dalam peranti dahulu (*stale-while-revalidate*), kemudian dikemas kini senyap di latar. Hanya jalur nipis di atas skrin muncul apabila sesuatu benar-benar perlu ditunggu lebih 0.12 s.

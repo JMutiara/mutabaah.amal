@@ -1,4 +1,4 @@
-# Mutabaah Amal — Frontend (GitHub Pages) · v2.2
+# Mutabaah Amal — Frontend (GitHub Pages) · v2.3
 
 Sistem checklist amalan harian & analitik konsistensi untuk kumpulan (±100 ahli).
 Frontend statik (HTML/CSS/JavaScript tulen) yang berkomunikasi dengan **Google Apps Script REST API** melalui `fetch()`.
@@ -27,9 +27,9 @@ git commit -m "Penerangan perubahan"
 git push
 ```
 
-Jika mengubah `css/` atau `js/`, naikkan nombor versi di **dua tempat** dengan nombor yang sama (contoh `2.2.0` → `2.2.1`):
+Jika mengubah `css/` atau `js/`, naikkan nombor versi di **dua tempat** dengan nombor yang sama (contoh `2.3.0` → `2.3.1`):
 
-1. `index.html` — semua `?v=2.2.0`
-2. `sw.js` — `const VERSI = '2.2.0';`
+1. `index.html` — semua `?v=2.3.0`
+2. `sw.js` — `const VERSI = '2.3.0';`
 
 Pengguna yang sedang membuka aplikasi akan nampak toast **"Versi baharu tersedia"** dengan butang **Muat semula**.

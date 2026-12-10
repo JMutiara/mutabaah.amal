@@ -160,7 +160,8 @@ function paintDash(x) {
       <div class="leg-row"><span><i style="background:var(--g-p)"></i>Perempuan (${x.jantina.P.n})</span><b>${fmtPct(x.jantina.P.pct, 1)}</b></div></div>
   </div>
   <div class="card mt-24"><div class="card-head"><div><div class="h-card">Purata Peratus Mengikut Amalan</div><div class="sub">Pencapaian ${x.amalan.length} amalan harian sepanjang ${esc(lblTempoh)}</div></div><span class="chip chip--primary">${x.amalan.length} AMALAN AKTIF</span></div>
-    <div class="vbars2">${x.amalan.map(a => `<div class="pbar ${a.pct !== null && a.pct < mn ? 'low' : ''}" data-tip="${esc(a.nama)}|${fmtPct(a.pct, 1)}${a.pct !== null && a.pct < mn ? ' · bawah sasaran minima ' + mn + '%' : ''}"><div class="pb-top"><span>${esc(a.nama)}</span><b>${fmtPct(a.pct)}</b></div><div class="bar"><span style="width:${a.pct || 0}%"></span></div></div>`).join('') || '<div class="muted">Tiada data.</div>'}</div></div>
+    <div class="vbars2">${x.amalan.map(a => `<div class="pbar ${a.pct !== null && a.pct < mn ? 'low' : ''}" data-tip="${esc(a.nama)}|✓ ${fmtPct(a.pct, 1)} dibuat${a.x !== undefined ? ' · ✗ ' + fmtPct(a.x, 1) + ' tidak dibuat' : ''}${a.pct !== null && a.pct < mn ? ' · bawah sasaran minima ' + mn + '%' : ''}"><div class="pb-top"><span>${esc(a.nama)}</span><span class="small">${a.nx ? `<span class="x-ink">✗ ${a.nx}</span> · ` : ''}<b>${fmtPct(a.pct)}</b></span></div><div class="bar"><span style="width:${a.pct || 0}%"></span></div></div>`).join('') || '<div class="muted">Tiada data.</div>'}</div></div>
+  ${k.peluang === undefined ? '' : xCardsHtml({ n: k.dibuat, x: k.tidak, den: k.peluang, dow: x.tidakHari }, x.amalan.map(a => ({ nm: a.nama, n: a.nn, x: a.nx, den: a.den })), lblTempoh)}
   <div class="grid-cards g2 mt-24">
     <div class="card"><div class="card-head"><div style="display:flex;gap:12px;align-items:center"><span class="kpi-ico tile--soft">${ic('trophy')}</span><div><div class="h-card">Kedudukan Prestasi Teratas</div><div class="sub">5 ahli paling konsisten ${monthMode ? 'bulan ini' : 'dalam tempoh'}</div></div></div></div>
       ${x.jadual.filter(r => r.pct !== null).slice(0, 5).map((r, i) => `<div class="rank"><span class="no">${i + 1}</span><span class="nm"><span>${esc(r.nama)}</span><span class="chip chip--primary sx">${r.jantina === 'P' ? 'Perempuan' : 'Lelaki'}</span></span><span class="pc">${fmtPct(r.pct, 1)}</span></div>`).join('') || '<div class="empty">Belum ada data.</div>'}</div>
@@ -187,17 +188,17 @@ function renderDbTable() {
   const th = (k, l, cls = '') => `<th class="sortable ${cls}" data-act="db-sort" data-k="${k}">${l}${t.sort === k ? ic(t.dir > 0 ? 'chevU' : 'chevD') : ''}</th>`;
   const keep = document.activeElement && document.activeElement.id === 'dbQ';
   $('#dbTable').innerHTML = `<div class="card-head" style="flex-wrap:wrap"><div><div class="h-card">Jadual Prestasi Ahli</div><div class="sub">Klik pengepala lajur untuk menyusun</div></div><div class="search"><svg class="ic" viewBox="0 0 24 24">${IC.search}</svg><input class="input" id="dbQ" placeholder="Cari nama ahli…" value="${esc(t.q)}" aria-label="Cari ahli"></div></div>
-    <div class="tbl-wrap inset"><table class="tbl"><thead><tr><th>#</th>${th('nama', 'Ahli')}<th>Jantina</th>${th('pct', 'Peratus')}${th('hariTanda', 'Hari Ditanda', 'r')}${th('tanda', 'Tanda', 'r')}${th('streak', 'Streak', 'r')}${th('terakhir', 'Terakhir')}<th class="r">Tindakan</th></tr></thead><tbody>
+    <div class="tbl-wrap inset"><table class="tbl"><thead><tr><th>#</th>${th('nama', 'Ahli')}<th>Jantina</th>${th('pct', 'Peratus')}${th('hariTanda', 'Hari Ditanda', 'r')}${th('tidak', '✓ / ✗', 'r')}${th('streak', 'Streak', 'r')}${th('terakhir', 'Terakhir')}<th class="r">Tindakan</th></tr></thead><tbody>
     ${rows.slice((t.page - 1) * per, t.page * per).map((r, i) => `<tr><td class="num muted">${(t.page - 1) * per + i + 1}</td><td><div class="who"><span class="avatar avatar--sq">${esc(initials(r.nama))}</span><div><b>${esc(r.nama)}</b><small>@${esc(r.nick)}</small></div></div></td><td><span class="chip chip--sm ${r.jantina === 'P' ? 'chip--primary' : 'chip--info'}">${r.jantina === 'P' ? 'Perempuan' : 'Lelaki'}</span></td>
       <td style="min-width:150px"><div style="display:flex;align-items:center;gap:10px"><div class="bar" style="flex:1"><span style="width:${r.pct || 0}%"></span></div><b class="num" style="width:48px;text-align:right">${fmtPct(r.pct, 1)}</b></div></td>
-      <td class="r num">${r.hariTanda}/${r.hari}</td><td class="r num">${r.tanda}</td><td class="r num">${r.streak ? r.streak + ' hari' : '–'}</td><td class="num muted">${r.terakhir ? D.short(r.terakhir) : '—'}</td><td class="r"><button class="act-link" data-act="go-ind" data-uid="${r.id}">Lihat</button></td></tr>`).join('') || '<tr><td colspan="9" class="empty">Tiada ahli sepadan.</td></tr>'}
+      <td class="r num">${r.hariTanda}/${r.hari}</td><td class="r num nowrap" data-tip="${esc(r.nama)}|✓ ${r.tanda} dibuat · ✗ ${r.tidak === undefined ? '–' : r.tidak} tidak dibuat · ${r.belum === undefined ? '–' : r.belum} belum ditanda · kelengkapan ${fmtPct(r.lengkap)}">${r.tanda}<span class="muted"> / </span>${r.tidak ? `<span class="x-ink">${r.tidak}</span>` : r.tidak === undefined ? '–' : '0'}</td><td class="r num">${r.streak ? r.streak + ' hari' : '–'}</td><td class="num muted">${r.terakhir ? D.short(r.terakhir) : '—'}</td><td class="r"><button class="act-link" data-act="go-ind" data-uid="${r.id}">Lihat</button></td></tr>`).join('') || '<tr><td colspan="9" class="empty">Tiada ahli sepadan.</td></tr>'}
     </tbody></table></div><div class="tbl-foot"><span>${rows.length} ahli</span>${pagerHtml(t.page, pages, 'db-page')}</div>`;
   if (keep) { const i = $('#dbQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 function dbCsv() {
   const x = S.adm.db.last; if (!x) return toast('Tiada data untuk dieksport.', 'error');
-  downloadCsv(`Dashboard_${x.from}_${x.to}${x.g ? '_' + x.g : ''}.csv`, [['Kedudukan', 'UserID', 'Nama', 'Nama Panggilan', 'Jantina', 'Peratus (%)', 'Hari Ditanda', 'Hari Dikira', 'Jumlah Tanda', 'Streak', 'Terakhir Menanda']]
-    .concat(x.jadual.map((r, i) => [i + 1, r.id, r.nama, r.nick, r.jantina === 'P' ? 'Perempuan' : 'Lelaki', r.pct === null ? '' : r.pct, r.hariTanda, r.hari, r.tanda, r.streak, r.terakhir])));
+  downloadCsv(`Dashboard_${x.from}_${x.to}${x.g ? '_' + x.g : ''}.csv`, [['Kedudukan', 'UserID', 'Nama', 'Nama Panggilan', 'Jantina', 'Peratus (%)', 'Hari Ditanda', 'Hari Dikira', '✓ Dibuat', '✗ Tidak Dibuat', 'Belum Ditanda', 'Kelengkapan (%)', 'Streak', 'Terakhir Menanda']]
+    .concat(x.jadual.map((r, i) => [i + 1, r.id, r.nama, r.nick, r.jantina === 'P' ? 'Perempuan' : 'Lelaki', r.pct === null ? '' : r.pct, r.hariTanda, r.hari, r.tanda, r.tidak === undefined ? '' : r.tidak, r.belum === undefined ? '' : r.belum, r.lengkap === null || r.lengkap === undefined ? '' : r.lengkap, r.streak, r.terakhir])));
 }
 async function dbRemind() {
   const x = S.adm.db.last; if (!x) return;
@@ -240,23 +241,26 @@ function bindCombo(id, items, onPick, current) {
 /** Kalkulator statistik daripada ringkasan padat (kiraan harian + kiraan bulanan per amalan) — antara muka sama seperti makeStats. */
 function makeStatsRing(r, user) {
   const y = r.year, jan1 = Date.UTC(y, 0, 1), h = r.hari[user.id] || '', am = r.am[user.id] || {}, today = S.today;
-  const cnt = d => { const i = Math.round((Date.parse(d + 'T00:00:00Z') - jan1) / 864e5); return i >= 0 && i < h.length ? (parseInt(h[i], 36) || 0) : 0; };
+  const hx = (r.x || {})[user.id] || '', amx = (r.amx || {})[user.id] || {};   // ✗ (ring lama tanpa x → 0)
+  const at = (str, d) => { const i = Math.round((Date.parse(d + 'T00:00:00Z') - jan1) / 864e5); return i >= 0 && i < str.length ? (parseInt(str[i], 36) || 0) : 0; };
   let start = user.dibuat || '9999-12-31';
-  const fi = h.search(/[1-9a-z]/); if (fi >= 0) { const f = D.add(y + '-01-01', fi); if (f < start) start = f; }
+  [h, hx].forEach(str => { const fi = str.search(/[1-9a-z]/); if (fi >= 0) { const f = D.add(y + '-01-01', fi); if (f < start) start = f; } });
+  const bulan = (str, m0, m1) => { let n = 0; for (let m = m0; m <= m1; m++) n += parseInt((str || '')[m] || '0', 36) || 0; return n; };
   return {
     start,
-    day(d) { const A = actOn(d), n = Math.min(cnt(d), A.length); return { n, t: A.length, pct: A.length ? Math.round(n / A.length * 100) : null }; },
+    day(d) { const A = actOn(d), n = Math.min(at(h, d), A.length), x = Math.min(at(hx, d), A.length - n); return { n, x, t: A.length, pct: A.length ? Math.round(n / A.length * 100) : null }; },
     range(from, to) {
-      const end = to < today ? to : today, r2 = { n: 0, den: 0, hari: 0, hariTanda: 0, am: {}, per: {}, pct: null };
+      const end = to < today ? to : today, r2 = { n: 0, x: 0, den: 0, hari: 0, hariTanda: 0, hariLengkap: 0, am: {}, per: {}, dow: [0, 0, 0, 0, 0, 0, 0], pct: null };
       for (let d = from < start ? start : from; d <= end; d = D.add(d, 1)) {
         const A = actOn(d); if (!A.length) continue;
-        const k = Math.min(cnt(d), A.length);
-        A.forEach(a => { (r2.am[a.id] || (r2.am[a.id] = { n: 0, den: 0 })).den++; });
-        r2.n += k; r2.den += A.length; r2.hari++; if (k) r2.hariTanda++;
-        r2.per[d] = { n: k, t: A.length, pct: Math.round(k / A.length * 100) };
+        const k = Math.min(at(h, d), A.length), kx = Math.min(at(hx, d), A.length - k);
+        A.forEach(a => { (r2.am[a.id] || (r2.am[a.id] = { n: 0, x: 0, den: 0 })).den++; });
+        r2.n += k; r2.x += kx; r2.den += A.length; r2.hari++; if (k) r2.hariTanda++; if (k + kx === A.length) r2.hariLengkap++;
+        r2.dow[D.dow(d)] += kx;
+        r2.per[d] = { n: k, x: kx, t: A.length, pct: Math.round(k / A.length * 100) };
       }
       const m0 = from.slice(0, 4) < String(y) ? 0 : +from.slice(5, 7) - 1, m1 = to.slice(0, 4) > String(y) ? 11 : +to.slice(5, 7) - 1;
-      Object.keys(r2.am).forEach(aid => { const s = am[aid] || ''; let n = 0; for (let m = m0; m <= m1; m++) n += parseInt(s[m] || '0', 36) || 0; r2.am[aid].n = Math.min(n, r2.am[aid].den); });
+      Object.keys(r2.am).forEach(aid => { const t = r2.am[aid]; t.n = Math.min(bulan(am[aid], m0, m1), t.den); t.x = Math.min(bulan(amx[aid], m0, m1), t.den - t.n); });
       r2.pct = r2.den ? Math.round(r2.n / r2.den * 100) : null;
       return r2;
     }
@@ -279,7 +283,7 @@ function renderIndividu() {
   const ring = S.adm.ring[st.y];
   if (ring) {
     paintIndividu({ user: cur, P: makeStatsRing(ring, cur), grp: S.adm.grp[st.y] || EMPTY_GRP, kumpulan: S.adm.kumpulan });
-    if (Date.now() - (S.adm.ringAt[st.y] || 0) > RING_FRESH_MS) {
+    if (Date.now() - (S.adm.ringAt[st.y] || 0) > RING_FRESH_MS || !ring.x) {   // ring format lama (tanpa ✗) → muat semula di latar
       const y = st.y, before = JSON.stringify(ring);
       loadRing(y).then(x => { if (S.view === 'individu' && S.adm.ind.y === y && JSON.stringify(x.ring) !== before) renderIndividu(); }).catch(() => { });
     }
@@ -325,10 +329,13 @@ function paintIndividu(x) {
   } else {
     h += `<div class="card"><div class="card-head"><div><div class="h-card">Konsistensi Bulanan</div><div class="sub">Hari ditanda setiap bulan · ${st.y}</div></div></div><div class="hbars">${BULAN.map((b, i) => { const y2 = D.ym(st.y, i + 1); if (y2 > S.today.slice(0, 7)) return ''; const r = P.range(y2 + '-01', D.last(y2)); return `<div class="hbar lv3" data-tip="${b}|${r.hariTanda}/${r.hari} hari ditanda · ${fmtPct(r.pct)}"><span class="nm">${b}</span><div class="bar"><span style="width:${r.hari ? r.hariTanda / r.hari * 100 : 0}%"></span></div><span class="v">${r.hariTanda}/${r.hari}</span></div>`; }).join('')}</div></div>`;
   }
+  const lblInd = bul ? BULAN[st.m - 1] + ' ' + st.y : 'Tahun ' + st.y;
+  const AM = S.amalan.filter(a => R.am[a.id]).map(a => ({ nm: a.nama, n: R.am[a.id].n, x: R.am[a.id].x, den: R.am[a.id].den }));
   h += `<div class="card"><div class="card-head"><div><div class="h-card">Peratus Mengikut Bulan</div><div class="sub">Prestasi bulanan sepanjang tahun ${st.y}</div></div>${mv[curIdx] !== null && mv[curIdx] !== undefined ? `<span class="chip chip--primary chip--plain">${BLN[curIdx]}: ${fmtPct(mv[curIdx])}</span>` : ''}</div>${mbarsHtml(mv, curIdx, (i, v) => BULAN[i] + ' ' + st.y + '|Individu: ' + fmtPct(v) + ' · Kumpulan: ' + fmtPct(G.bulan[i]))}</div></div>
+  ${xCardsHtml({ n: R.n, x: R.x, den: R.den, hari: R.hari, hariLengkap: R.hariLengkap, dow: R.dow }, AM, lblInd)}
   <div class="card mt-24"><div class="card-head" style="flex-wrap:wrap"><div><div class="h-card">Prestasi Mengikut Amalan</div><div class="sub">Perbandingan pencapaian individu berbanding purata kumpulan · ${bul ? BULAN[st.m - 1] + ' ' + st.y : 'Tahun ' + st.y}</div></div>
     <div class="legend"><span><i style="background:var(--primary)"></i>${esc(u.nama.split(' ').slice(0, 2).join(' '))} (Individu)</span><span><i style="background:var(--bar-cmp)"></i>Purata Kumpulan</span></div></div>
-    <div class="vbars2">${S.amalan.filter(a => R.am[a.id]).map(a => { const p = Math.round(R.am[a.id].n / R.am[a.id].den * 100), g = grpAm[a.id]; return `<div class="pbar" data-tip="${esc(a.nama)}|Individu: ${p}% · Kumpulan: ${fmtPct(g)}"><div class="pb-top"><span>${esc(a.nama)}</span><span class="small"><b>${p}%</b><span class="vs">vs ${fmtPct(g)}</span></span></div><div class="bar bar--solid"><span style="width:${p}%"></span></div><div class="bar bar--cmp bar--sm cmp"><span style="width:${g || 0}%"></span></div></div>`; }).join('') || '<div class="muted">Tiada data untuk tempoh ini.</div>'}</div></div>`;
+    <div class="vbars2">${S.amalan.filter(a => R.am[a.id]).map(a => { const p = Math.round(R.am[a.id].n / R.am[a.id].den * 100), g = grpAm[a.id]; return `<div class="pbar" data-tip="${esc(a.nama)}|Individu: ${p}% · Kumpulan: ${fmtPct(g)} · ✗ ${R.am[a.id].x} tidak dibuat"><div class="pb-top"><span>${esc(a.nama)}</span><span class="small">${R.am[a.id].x ? `<span class="x-ink">✗ ${R.am[a.id].x}</span> · ` : ''}<b>${p}%</b><span class="vs">vs ${fmtPct(g)}</span></span></div><div class="bar bar--solid"><span style="width:${p}%"></span></div><div class="bar bar--cmp bar--sm cmp"><span style="width:${g || 0}%"></span></div></div>`; }).join('') || '<div class="muted">Tiada data untuk tempoh ini.</div>'}</div></div>`;
   $('#indBody').innerHTML = h;
 }
 function indDownload(fmt) {

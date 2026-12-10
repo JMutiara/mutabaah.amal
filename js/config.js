@@ -10,5 +10,5 @@ window.APP_CONFIG = {
   // Masa menunggu maksimum setiap permintaan (milisaat)
   TIMEOUT_MS: 30000,
 
-  VERSI: '2.2.0'
+  VERSI: '2.3.0'
 };

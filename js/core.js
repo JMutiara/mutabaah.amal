@@ -71,7 +71,7 @@ const fmtPct = (v, dec = 0) => v === null || v === undefined || isNaN(v) ? '–'
 
 // ════════ 1. IKON (gaya Lucide, garisan 1.75) ════════
 const IC = {
-  check: '<path d="M20 6 9 17l-5-5"/>', chevL: '<path d="m15 18-6-6 6-6"/>', chevR: '<path d="m9 18 6-6-6-6"/>', chevD: '<path d="m6 9 6 6 6-6"/>', chevU: '<path d="m18 15-6-6-6 6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', xCircle: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>', chevL: '<path d="m15 18-6-6 6-6"/>', chevR: '<path d="m9 18 6-6-6-6"/>', chevD: '<path d="m6 9 6 6 6-6"/>', chevU: '<path d="m18 15-6-6-6 6"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   calCheck: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/>',
   calGrid: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>',
@@ -144,9 +144,9 @@ function hydrateIcons(root = document) { $$('i[data-ic]', root).forEach(el => { 
 // ════════ 2. KEADAAN APLIKASI ════════
 const S = {
   token: null, me: null, cfg: {}, amalan: [], kategori: KAT_DEFAULT, today: '', years: [],
-  marks: {}, loadedYears: {}, yearLoading: {},
+  marks: {}, tidak: {}, loadedYears: {}, yearLoading: {},   // marks = ✓ dibuat · tidak = ✗ tidak dibuat { d: { aid: 'HHmm' } }
   view: 'tanda', date: '', tdFilter: 'semua',
-  an: { mode: 'bulanan', y: 0, m: 0, q: '', am: '', d: '', page: 1 },
+  an: { mode: 'bulanan', y: 0, m: 0, q: '', am: '', d: '', st: '', page: 1 },
   queue: [], syncing: false, retry: 0, syncState: 'saved',
   ver: 0, meVer: 0, rkey: {}, scroll: {}, // versi data (memo render) & kedudukan tatal setiap halaman
   adm: {
@@ -169,25 +169,39 @@ function actOn(d) { let v = actMemo.get(d); if (!v) { v = S.amalan.filter(a => a
 function resetAct() { actMemo.clear(); S.ver++; }
 let _myStart = null;
 function marksChanged() { _myStart = null; S.ver++; }
-function startOf(user, marks) {
+function startOf(user, marks, tidak) {
   let s = user.dibuat || '9999-12-31';
   for (const d in marks) if (d < s && Object.keys(marks[d]).length) s = d;
+  for (const d in (tidak || {})) if (d < s && Object.keys(tidak[d]).length) s = d;
   return s;
 }
-function myStart() { if (!_myStart) _myStart = startOf(S.me, S.marks); return _myStart; }
-/** Kalkulator statistik untuk satu set rekod (peribadi atau ahli lain). */
-function makeStats(marks, start, today) {
+function myStart() { if (!_myStart) _myStart = startOf(S.me, S.marks, S.tidak); return _myStart; }
+/**
+ * Kalkulator statistik untuk satu set rekod (peribadi atau ahli lain).
+ * marks = ✓ dibuat, tidak = ✗ tidak dibuat. n = ✓, x = ✗, den − n − x = belum ditanda. pct = ✓ ÷ den (tidak berubah).
+ */
+function makeStats(marks, start, today, tidak) {
+  tidak = tidak || {};
   return {
-    day(d) { const A = actOn(d), day = marks[d] || {}; let n = 0; A.forEach(a => { if (day[a.id]) n++; }); return { n, t: A.length, pct: A.length ? Math.round(n / A.length * 100) : null }; },
+    start,
+    day(d) {
+      const A = actOn(d), day = marks[d] || {}, dx = tidak[d] || {}; let n = 0, x = 0;
+      A.forEach(a => { if (day[a.id]) n++; else if (dx[a.id] !== undefined) x++; });
+      return { n, x, t: A.length, pct: A.length ? Math.round(n / A.length * 100) : null };
+    },
     range(from, to) {
       const end = to < today ? to : today;
-      const r = { n: 0, den: 0, hari: 0, hariTanda: 0, am: {}, per: {}, pct: null };
+      const r = { n: 0, x: 0, den: 0, hari: 0, hariTanda: 0, hariLengkap: 0, am: {}, per: {}, dow: [0, 0, 0, 0, 0, 0, 0], pct: null };
       for (let d = from < start ? start : from; d <= end; d = D.add(d, 1)) {
         const A = actOn(d); if (!A.length) continue;
-        const day = marks[d] || {}; let k = 0;
-        A.forEach(a => { const s = r.am[a.id] || (r.am[a.id] = { n: 0, den: 0 }); s.den++; if (day[a.id]) { s.n++; k++; } });
-        r.n += k; r.den += A.length; r.hari++; if (k) r.hariTanda++;
-        r.per[d] = { n: k, t: A.length, pct: Math.round(k / A.length * 100) };
+        const day = marks[d] || {}, dx = tidak[d] || {}; let k = 0, kx = 0;
+        A.forEach(a => {
+          const s = r.am[a.id] || (r.am[a.id] = { n: 0, x: 0, den: 0 }); s.den++;
+          if (day[a.id]) { s.n++; k++; } else if (dx[a.id] !== undefined) { s.x++; kx++; }
+        });
+        r.n += k; r.x += kx; r.den += A.length; r.hari++; if (k) r.hariTanda++; if (k + kx === A.length) r.hariLengkap++;
+        r.dow[D.dow(d)] += kx;
+        r.per[d] = { n: k, x: kx, t: A.length, pct: Math.round(k / A.length * 100) };
       }
       r.pct = r.den ? Math.round(r.n / r.den * 100) : null;
       return r;
@@ -201,7 +215,7 @@ function makeStats(marks, start, today) {
     }
   };
 }
-const PS = () => makeStats(S.marks, myStart(), S.today);
+const PS = () => makeStats(S.marks, myStart(), S.today, S.tidak);
 function lastNilai(aid, before) {
   let best = '', bd = '';
   for (const d in S.marks) { const m = S.marks[d][aid]; if (m && m[1] && d > bd && (!before || d < before)) { bd = d; best = m[1]; } }
@@ -282,12 +296,53 @@ function calendarHtml(ym, P, opts = {}) {
     if (d > S.today) { s += `<div class="cal-cell future"><span class="d">${dn}</span>${opts.mini ? '' : '<span class="n fx">Masa Hadapan</span>'}</div>`; continue; }
     if (d < start) { s += `<div class="cal-cell pre" data-tip="${esc(D.long(d))}|Sebelum mula">${opts.mini ? dn : `<span class="d">${dn}</span>`}</div>`; continue; }
     const st = P.day(d), cls = heatClass(st.pct);
-    const tip = `${D.long(d)}|${st.pct === null ? 'Tiada amalan aktif' : st.pct + '% · ' + st.n + '/' + st.t + ' ditanda'}`;
+    const tip = `${D.long(d)}|${st.pct === null ? 'Tiada amalan aktif' : st.pct + '% · ✓ ' + st.n + '/' + st.t + ' dibuat' + (st.x ? ' · ✗ ' + st.x + ' tidak' : '')}`;
     const tag = opts.clickable ? 'button' : 'div', attr = opts.clickable ? ` type="button" data-act="cal-go" data-d="${d}"` : '';
     if (opts.mini) s += `<${tag}${attr} class="cal-cell ${cls} ${isT ? 'today' : ''}" data-tip="${esc(tip)}">${dn}</${tag}>`;
     else s += `<${tag}${attr} class="cal-cell ${cls} ${isT ? 'today' : ''}" data-tip="${esc(tip)}"><span class="d">${dn}</span>${isT ? '<span class="tag">HARI INI</span>' : ''}<span class="p">${st.pct === null ? '–' : st.pct + '%'}</span><span class="n">${st.n}/${st.t} ditanda</span></${tag}>`;
   }
   return s + '</div>';
+}
+/* ── Analisis ✓ / ✗ (dikongsi: Analisis Saya, Dashboard, Analisis Individu) ──
+   T  = { n: ✓, x: ✗, den: peluang, hari?, hariLengkap?, dow?: [Ahd..Sab] ✗ }
+   AM = [{ nm, n, x, den }] — satu baris setiap amalan. Warna = identiti; nilai dalam warna teks. */
+const pctOf = (v, den, dec = 0) => den ? (dec ? Math.round(v / den * 1000) / 10 : Math.round(v / den * 100)) : null;
+function stackBar(n, x, den, cls = '') {
+  const b = Math.max(0, den - n - x), w = v => den ? (v / den * 100).toFixed(2) : 0;
+  const seg = (v, c, l) => v > 0 ? `<span class="${c}" style="width:${w(v)}%" data-tip="${l}|${v} · ${fmtPct(pctOf(v, den, 1), 1)}"></span>` : '';
+  return `<div class="stack ${cls}" role="img" aria-label="Dibuat ${fmtPct(pctOf(n, den))}, tidak dibuat ${fmtPct(pctOf(x, den))}, belum ditanda ${fmtPct(pctOf(b, den))}">${den ? seg(n, 's-y', '✓ Dibuat') + seg(x, 's-x', '✗ Tidak dibuat') + seg(b, 's-b', 'Belum ditanda') : ''}</div>`;
+}
+const triLegend = () => `<div class="legend"><span><i class="lg-y"></i>Dibuat</span><span><i class="lg-x"></i>Tidak dibuat</span><span><i class="lg-b"></i>Belum ditanda</span></div>`;
+function pecahanHtml(T) {
+  if (!T || !T.den) return '<div class="chart-empty">Tiada data untuk tempoh ini.</div>';
+  const b = Math.max(0, T.den - T.n - T.x), row = (c, i, l, v, sub) => `<div class="pc-row"><span class="pc-ic ${c}">${ic(i, 'ic--sm')}</span><span class="pc-l">${l}<small>${sub}</small></span><b>${v}</b><span class="pc-p">${fmtPct(pctOf(v, T.den, 1), 1)}</span></div>`;
+  let h = stackBar(T.n, T.x, T.den, 'stack--lg') + `<div class="pc-rows">
+    ${row('y', 'check', 'Dibuat', T.n, 'Ditanda ✓')}${row('x', 'x', 'Tidak dibuat', T.x, 'Ditanda ✗')}${row('b', 'hourglass', 'Belum ditanda', b, 'Tiada ✓ atau ✗')}</div>
+    <div class="pc-foot"><span>Kelengkapan penandaan <b>${fmtPct(pctOf(T.n + T.x, T.den))}</b></span>${T.hari ? `<span>Hari lengkap ditanda <b>${T.hariLengkap}/${T.hari}</b></span>` : ''}</div>`;
+  return h;
+}
+const HARI3 = ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'];
+/** Taburan ✗ mengikut hari dalam minggu (Isnin dahulu) — corak hari yang paling kerap ditinggalkan. */
+function wkHtml(dow) {
+  if (!dow || !dow.some(Boolean)) return '';
+  const order = [1, 2, 3, 4, 5, 6, 0], mx = Math.max(...dow), top = dow.indexOf(mx);
+  return `<div class="wk"><div class="wk-h"><span>✗ mengikut hari dalam minggu</span><span class="muted">Paling kerap: <b>${HARI[top]}</b></span></div><div class="wk-bars">${order.map(i => `<div class="wk-b ${i === top ? 'top' : ''}" data-tip="${HARI[i]}|✗ ${dow[i]} tanda tidak dibuat"><div class="wk-c"><span style="height:${mx ? Math.max(4, dow[i] / mx * 100) : 4}%"></span></div><small>${HARI3[i]}</small></div>`).join('')}</div></div>`;
+}
+function ditinggalHtml(AM, max = 5) {
+  const rows = AM.filter(r => r.x > 0).sort((a, b) => b.x - a.x || b.x / b.den - a.x / a.den).slice(0, max);
+  if (!rows.length) return `<div class="empty"><span class="tile tile--success tile--sm">${ic('checkCircle')}</span>Tiada amalan ditanda ✗ dalam tempoh ini.</div>`;
+  const mx = rows[0].x;
+  return '<div class="xlist">' + rows.map((r, i) => `<div class="xrow" data-tip="${esc(r.nm)}|✗ ${r.x} daripada ${r.den} hari (${fmtPct(pctOf(r.x, r.den))}) · ✓ ${r.n}"><span class="no">${i + 1}</span><span class="nm">${esc(r.nm)}</span><div class="bar bar--x"><span style="width:${r.x / mx * 100}%"></span></div><span class="v"><b>✗ ${r.x}</b><small>${fmtPct(pctOf(r.x, r.den))}</small></span></div>`).join('') + '</div>';
+}
+function amStackHtml(AM) {
+  if (!AM.length) return '<div class="chart-empty">Tiada data untuk tempoh ini.</div>';
+  return '<div class="srows">' + AM.map(r => `<div class="srow" data-tip="${esc(r.nm)}|✓ ${r.n} dibuat · ✗ ${r.x} tidak · ${Math.max(0, r.den - r.n - r.x)} belum (daripada ${r.den} hari)"><span class="nm">${esc(r.nm)}</span>${stackBar(r.n, r.x, r.den)}<span class="v">${fmtPct(pctOf(r.n, r.den))}</span></div>`).join('') + '</div>';
+}
+/** Dua kad analisis ✓/✗ sebaris: pecahan penandaan + amalan paling kerap ditinggalkan. */
+function xCardsHtml(T, AM, lbl) {
+  return `<div class="grid-cards g-5-7 mt-24">
+    <div class="card"><div class="card-head"><div><div class="h-card">Dibuat vs Tidak Dibuat</div><div class="sub">Pecahan penandaan · ${esc(lbl)}</div></div><span class="chip chip--plain ${T && T.x ? 'chip--danger' : 'chip--success'}">${ic(T && T.x ? 'xCircle' : 'checkCircle')}${T ? T.x : 0} tidak dibuat</span></div>${pecahanHtml(T)}</div>
+    <div class="card"><div class="card-head"><div><div class="h-card">Amalan Paling Kerap Ditinggalkan</div><div class="sub">Paling banyak ditanda ✗ Tidak dibuat · ${esc(lbl)}</div></div></div>${ditinggalHtml(AM)}${wkHtml(T && T.dow)}</div></div>`;
 }
 const calLegend = () => `<div class="legend"><span><i style="background:var(--surface-2)"></i>0%</span><span><i style="background:var(--heat-1)"></i>1–40%</span><span><i style="background:var(--heat-2)"></i>41–70%</span><span><i style="background:var(--heat-3)"></i>71–100%</span></div>`;
 function pagerHtml(page, pages, act) {
@@ -333,6 +388,17 @@ function toast(msg, type = 'success', title) {
   const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); };
   setTimeout(kill, type === 'error' ? 6000 : 3500);
   el.addEventListener('click', kill);
+  const all = $$('#toastRoot .toast'); if (all.length > 3) all[0].remove();
+}
+/** Toast dengan satu butang tindakan (cth. "Batal") — 6 saat. */
+function toastAction(msg, label, fn) {
+  const el = document.createElement('div');
+  el.className = 'toast'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span class="tile tile--danger">${ic('xCircle')}</span><div><span>${esc(msg)}</span><div><button class="btn btn-ghost btn-sm" type="button">${ic('undo', 'ic--sm')}${esc(label)}</button></div></div>`;
+  $('#toastRoot').appendChild(el);
+  const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); };
+  const t = setTimeout(kill, 6000);
+  el.querySelector('button').addEventListener('click', e => { e.stopPropagation(); clearTimeout(t); kill(); fn(); });
   const all = $$('#toastRoot .toast'); if (all.length > 3) all[0].remove();
 }
 function showTip(x, y, rows) {

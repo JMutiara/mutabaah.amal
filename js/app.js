@@ -10,8 +10,9 @@ function hydrate(b) {
   S.today = D.todayTz(); S.meVer++;
   if (lama && S.date === lama && S.today !== lama) S.date = S.today;   // zon masa berubah → kekal pada "hari ini"
   const y = String(b.year);
-  Object.keys(S.marks).forEach(d => { if (d.slice(0, 4) === y) delete S.marks[d]; });
+  [S.marks, S.tidak].forEach(st => Object.keys(st).forEach(d => { if (d.slice(0, 4) === y) delete st[d]; }));
   Object.assign(S.marks, b.marks || {});
+  Object.assign(S.tidak, b.tidak || {});
   S.loadedYears[b.year] = true;
   applyQueue();
   resetAct(); marksChanged();
@@ -21,9 +22,10 @@ function saveBootSoon() {
   clearTimeout(bootTimer);
   bootTimer = setTimeout(() => {
     if (!S.me) return;
-    const y = S.today.slice(0, 4), marks = {};
+    const y = S.today.slice(0, 4), marks = {}, tidak = {};
     Object.keys(S.marks).forEach(d => { if (d.slice(0, 4) === y) marks[d] = S.marks[d]; });
-    LS.set('ma_boot', { me: S.me, cfg: S.cfg, amalan: S.amalan, kategori: S.kategori, years: S.years, year: +y, marks });
+    Object.keys(S.tidak).forEach(d => { if (d.slice(0, 4) === y) tidak[d] = S.tidak[d]; });
+    LS.set('ma_boot', { me: S.me, cfg: S.cfg, amalan: S.amalan, kategori: S.kategori, years: S.years, year: +y, marks, tidak });
   }, 300);
 }
 function loadYear(y, fg) {
@@ -33,7 +35,7 @@ function loadYear(y, fg) {
   if (S.yearLoading[y]) return S.yearLoading[y];
   if (fg) netStart();
   S.yearLoading[y] = api('marks.year', { year: y }).then(res => {
-    if (res.success) { Object.assign(S.marks, res.data.marks || {}); S.loadedYears[y] = true; applyQueue(); marksChanged(); }
+    if (res.success) { Object.assign(S.marks, res.data.marks || {}); Object.assign(S.tidak, res.data.tidak || {}); S.loadedYears[y] = true; applyQueue(); marksChanged(); }
     else toast(res.message, 'error');
   }).catch(e => toast(e.message, 'error')).finally(() => { delete S.yearLoading[y]; if (fg) netEnd(); });
   return S.yearLoading[y];
@@ -70,7 +72,7 @@ function startSession(token, boot) {
   setToken(token);
   const q = LS.get('ma_q', { uid: '', ops: [] });
   S.queue = q && q.uid === boot.me.id ? (q.ops || []) : [];
-  S.marks = {}; S.loadedYears = {};
+  S.marks = {}; S.tidak = {}; S.loadedYears = {};
   hydrate(boot); saveBootSoon();
   if (boot.me.role === 'admin') { admLoad(); admIngest(boot.adm); } // dashboard & semua data admin sudah tiba bersama log masuk
   S.date = S.today;
@@ -131,7 +133,7 @@ async function logout() {
   toast('Anda telah log keluar.', 'info');
 }
 function clearSession() {
-  S.token = null; S.me = null; S.marks = {}; S.loadedYears = {}; S.queue = [];
+  S.token = null; S.me = null; S.marks = {}; S.tidak = {}; S.loadedYears = {}; S.queue = [];
   S.adm.users = null; S.adm.db.cache = {}; S.adm.db.last = null; S.adm.ind.cache = {}; S.adm.lp.list = null; S.adm.tt = null;
   S.adm.grp = {}; S.adm.ring = {}; S.adm.ringAt = {}; S.rkey = {}; S.scroll = {}; prefetched = false;
   ['ma_tok', 'ma_boot', 'ma_q', 'ma_view', 'ma_adm'].forEach(k => LS.del(k));
@@ -176,7 +178,7 @@ function renderUserChrome() {
     (juga mengekalkan input yang belum disimpan dan kedudukan tatal). */
 const MEMO = {
   tanda: () => [S.ver, S.date, S.tdFilter, S.today, isMobile(), !!S.loadedYears[+S.date.slice(0, 4)]].join('|'),
-  analisis: () => [S.ver, S.today, S.an.mode, S.an.y, S.an.m, S.an.q, S.an.am, S.an.d, S.an.page, isMobile(), !!S.loadedYears[S.an.y]].join('|'),
+  analisis: () => [S.ver, S.today, S.an.mode, S.an.y, S.an.m, S.an.q, S.an.am, S.an.d, S.an.st, S.an.page, isMobile(), !!S.loadedYears[S.an.y]].join('|'),
   profil: () => [S.meVer, S.me && S.me.id].join('|')
 };
 function memoMark(v) { if (MEMO[v]) S.rkey[v] = MEMO[v](); }
@@ -241,7 +243,7 @@ function renderTanda() {
   setSync(S.syncState); memoMark('tanda');
 }
 function renderTdSummary() {
-  const st = PS().day(S.date), p = st.pct === null ? 0 : st.pct;
+  const st = PS().day(S.date), p = st.pct === null ? 0 : st.pct, belum = Math.max(0, st.t - st.n - st.x);
   const mn = +S.cfg.SasaranMinima || 50, sg = +S.cfg.Sasaran || 80, mob = isMobile();
   $('#tdSummary').innerHTML = `<div class="sum-deco"></div>
     <div class="sum-top">
@@ -249,36 +251,47 @@ function renderTdSummary() {
       <div class="sum-pct"><b>${p}%</b>${mob ? '' : '<span class="chip chip--success chip--plain js-sync" data-state="saved"></span>'}</div>
     </div>
     <div class="bar bar--lg" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Peratus hari ini"><span style="width:${p}%"></span><i class="mark mark--soft" style="left:${mn}%"></i>${mob ? `<i class="mark mark--soft" style="left:${sg}%"></i>` : ''}</div>
-    <div class="bar-scale">${mob ? `<span></span><span class="hl" style="left:${mn}%">${mn}%</span><span class="hl" style="left:${sg}%">${sg}%</span><span></span>` : `<span>0%</span><span class="hl" style="left:${mn}%">Sasaran minima ${mn}%</span><span>100% lengkap</span>`}</div>`;
+    <div class="bar-scale">${mob ? `<span></span><span class="hl" style="left:${mn}%">${mn}%</span><span class="hl" style="left:${sg}%">${sg}%</span><span></span>` : `<span>0%</span><span class="hl" style="left:${mn}%">Sasaran minima ${mn}%</span><span>100% lengkap</span>`}</div>
+    <div class="tri"><span class="tri-i y">${ic('check', 'ic--xs')}<b>${st.n}</b> Dibuat</span><span class="tri-i x">${ic('x', 'ic--xs')}<b>${st.x}</b> Tidak dibuat</span><span class="tri-i b">${ic('hourglass', 'ic--xs')}<b>${belum}</b> Belum</span>
+      ${belum && st.t ? `<button type="button" class="tri-act" data-act="td-baki-x">${ic('x', 'ic--xs')}Tanda baki ${belum} sebagai Tidak dibuat</button>` : ''}</div>`;
   setSync(S.syncState);
 }
+const belumPada = (a, day, dx) => !day[a.id] && dx[a.id] === undefined;
 function renderTdFilter() {
-  const A = actOn(S.date), day = S.marks[S.date] || {}, belum = A.filter(a => !day[a.id]).length;
+  const A = actOn(S.date), day = S.marks[S.date] || {}, dx = S.tidak[S.date] || {}, belum = A.filter(a => belumPada(a, day, dx)).length;
   $('#tdFilter').innerHTML = `<button class="${S.tdFilter === 'semua' ? 'on' : ''}" data-act="td-filter" data-v="semua">Semua (${A.length})</button><button class="${S.tdFilter === 'belum' ? 'on' : ''}" data-act="td-filter" data-v="belum">Belum (${belum})</button>`;
   $('#tdFilter').className = 'seg seg--full seg--light mobile-only';
 }
-function amalRow(a, day) {
-  const m = day[a.id], done = !!m;
+/**
+ * Satu baris amalan: ketik baris/kotak = ✓ Dibuat (ketik lagi = kosong); butang ✗ = Tidak dibuat (ketik lagi = kosong).
+ * Kotak kiri memaparkan tanda semasa: ✓ (ungu) · ✗ (merah) · kosong (belum).
+ */
+function amalRow(a, day, dx) {
+  const m = day[a.id], done = !!m, xh = dx[a.id], tidak = !done && xh !== undefined;
   const nilai = m && m[1] ? m[1] : lastNilai(a.id, S.date);
   const step = a.unit ? `<span class="stepper" data-step="${a.id}"><button type="button" data-act="step" data-a="${a.id}" data-dv="-1" aria-label="Kurang">${ic('minus')}</button><span>${esc(a.unit)} ${esc(nilai || '–')}</span><button type="button" data-act="step" data-a="${a.id}" data-dv="1" aria-label="Tambah">${ic('plus')}</button></span>` : '';
-  const status = done ? `<span>Ditanda ${esc(D.time(m[0]) || '')}</span>${ic('checkCircle', 'ok ic--sm')}` : `<span class="belum">${ic('hourglass', 'ic--xs')}Belum</span>`;
-  return `<div class="amal ${done ? 'done' : ''}" role="listitem" data-a="${a.id}" data-act="toggle">
-    <button type="button" class="chk" role="checkbox" aria-checked="${done}" aria-label="${esc(a.nama)}">${'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'}</button>
-    <div class="amal-body"><div class="amal-top"><span class="amal-name">${esc(a.nama)}</span><span class="cat cat--${esc(a.kategori)}">${esc(a.kategori)}</span></div>${step}<div class="amal-status">${status}</div></div></div>`;
+  const status = done ? `<span>Dibuat ${esc(D.time(m[0]) || '')}</span>${ic('checkCircle', 'ok ic--sm')}`
+    : tidak ? `<span>Tidak dibuat${xh ? ' ' + esc(D.time(xh)) : ''}</span>${ic('xCircle', 'no ic--sm')}`
+    : `<span class="belum">${ic('hourglass', 'ic--xs')}Belum</span>`;
+  return `<div class="amal ${done ? 'done' : tidak ? 'tidak' : ''}" role="listitem" data-a="${a.id}" data-act="toggle">
+    <button type="button" class="chk" role="checkbox" aria-checked="${done}" aria-label="${esc(a.nama)}: dibuat">${'<svg class="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><svg class="cx" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>'}</button>
+    <div class="amal-body"><div class="amal-top"><span class="amal-name">${esc(a.nama)}</span><span class="cat cat--${esc(a.kategori)}">${esc(a.kategori)}</span></div>${step}<div class="amal-status">${status}</div></div>
+    <button type="button" class="xbtn" data-act="tidak" data-a="${a.id}" aria-pressed="${tidak}" aria-label="${esc(a.nama)}: tidak dibuat" title="Tanda ✗ Tidak dibuat">${ic('x', 'ic--sm')}<span>Tidak</span></button></div>`;
 }
 function renderTdList() {
-  const A = actOn(S.date), day = S.marks[S.date] || {};
-  const list = isMobile() && S.tdFilter === 'belum' ? A.filter(a => !day[a.id]) : A;
-  $('#tdList').innerHTML = list.length ? list.map(a => amalRow(a, day)).join('')
+  const A = actOn(S.date), day = S.marks[S.date] || {}, dx = S.tidak[S.date] || {};
+  const list = isMobile() && S.tdFilter === 'belum' ? A.filter(a => belumPada(a, day, dx)) : A;
+  $('#tdList').innerHTML = list.length ? list.map(a => amalRow(a, day, dx)).join('')
     : `<div class="card amal-empty">${A.length ? 'Masya-Allah! Semua amalan hari ini telah ditanda.' : 'Tiada amalan aktif pada tarikh ini.'}</div>`;
 }
 function patchRow(aid) {
   const row = $(`#tdList .amal[data-a="${aid}"]`); if (!row) return;
   const a = S.amalan.find(x => x.id === aid); if (!a) return;
-  const tmp = document.createElement('div'); tmp.innerHTML = amalRow(a, S.marks[S.date] || {});
+  const tmp = document.createElement('div'); tmp.innerHTML = amalRow(a, S.marks[S.date] || {}, S.tidak[S.date] || {});
   const nr = tmp.firstElementChild;
   row.className = nr.className;
   row.querySelector('.chk').setAttribute('aria-checked', nr.querySelector('.chk').getAttribute('aria-checked'));
+  row.querySelector('.xbtn').setAttribute('aria-pressed', nr.querySelector('.xbtn').getAttribute('aria-pressed'));
   row.querySelector('.amal-status').innerHTML = nr.querySelector('.amal-status').innerHTML;
   const st = row.querySelector('.stepper span'), nst = nr.querySelector('.stepper span');
   if (st && nst) st.textContent = nst.textContent;
@@ -287,33 +300,54 @@ function renderTdMonth() {
   const ym = S.date.slice(0, 7), P = PS(), st = P.range(ym + '-01', D.last(ym)), isCur = ym === S.today.slice(0, 7);
   const p = st.pct === null ? 0 : st.pct, streak = P.streak();
   const lbl = BULAN[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4);
-  $('#tdMonth').innerHTML = `<div><div class="h-card">${isCur ? 'Ringkasan Bulan Ini' : 'Ringkasan Bulan'} (${lbl})</div><div class="sub">Purata Penandaan: <b style="color:var(--primary-ink)">${p}%</b> · ${st.hariTanda}/${st.hari} hari ditanda</div></div>
+  $('#tdMonth').innerHTML = `<div><div class="h-card">${isCur ? 'Ringkasan Bulan Ini' : 'Ringkasan Bulan'} (${lbl})</div><div class="sub">Purata Penandaan: <b style="color:var(--primary-ink)">${p}%</b> · ${st.hariTanda}/${st.hari} hari ditanda · <span class="x-ink">✗ ${st.x} tidak dibuat</span></div></div>
     <div class="ms-right">${isCur && streak ? `<span class="streak">${ic('flame', 'ic--sm')}${streak} Hari Berturut-turut</span>` : ''}
     <div class="ms-bar"><div class="bar"><span style="width:${p}%"></span></div><div class="ms-row"><span>Konsistensi Bulanan</span><span>${p}%</span></div></div></div>`;
 }
+/** Ketik baris: belum/✗ → ✓ Dibuat; ✓ → kosong. Serta-merta (optimistik), disegerakkan di latar. */
 function toggleMark(aid) {
   const d = S.date; if (d > S.today) return;
-  const day = S.marks[d] || (S.marks[d] = {});
-  let c;
-  if (day[aid]) { delete day[aid]; c = false; if (!Object.keys(day).length) delete S.marks[d]; }
-  else { const a = S.amalan.find(x => x.id === aid); day[aid] = [D.nowHM(), a && a.unit ? lastNilai(aid, d) : '']; c = true; }
+  const c = !(S.marks[d] || {})[aid];
+  const a = S.amalan.find(x => x.id === aid);
+  setMark(d, aid, c ? 'y' : '', D.nowHM(), c && a && a.unit ? lastNilai(aid, d) : '');
   enqueue({ d, a: aid, c, v: c ? (S.marks[d][aid][1] || '') : '' });
   marksChanged(); afterMarkChange(aid, c);
 }
+/** Butang ✗: belum/✓ → ✗ Tidak dibuat; ✗ → kosong. */
+function markTidak(aid) {
+  const d = S.date; if (d > S.today) return;
+  const x = (S.tidak[d] || {})[aid] === undefined;
+  setMark(d, aid, x ? 'x' : '', D.nowHM());
+  enqueue(x ? { d, a: aid, c: false, x: true } : { d, a: aid, c: false });
+  marksChanged(); afterMarkChange(aid, x, false, true);
+}
+/** Tanda semua amalan yang belum ditanda pada tarikh ini sebagai ✗ — dengan butang Batal. */
+function bakiTidak() {
+  const d = S.date; if (d > S.today) return;
+  const day = S.marks[d] || {}, dx = S.tidak[d] || {}, list = actOn(d).filter(a => belumPada(a, day, dx)).map(a => a.id);
+  if (!list.length) return;
+  const hm = D.nowHM();
+  list.forEach(aid => { setMark(d, aid, 'x', hm); enqueue({ d, a: aid, c: false, x: true }); });
+  marksChanged(); list.forEach(aid => patchRow(aid)); afterMarkChange(list[0], false, true);
+  toastAction(list.length + ' amalan ditanda ✗ Tidak dibuat.', 'Batal', () => {
+    list.forEach(aid => { if ((S.tidak[d] || {})[aid] !== undefined) { setMark(d, aid, ''); enqueue({ d, a: aid, c: false }); } });
+    marksChanged(); if (S.view === 'tanda' && S.date === d) renderTanda();
+  });
+}
 function stepNilai(aid, dv) {
   const d = S.date; if (d > S.today) return;
-  const day = S.marks[d] || (S.marks[d] = {});
+  const day = S.marks[d] || {};
   const base = day[aid] ? (+day[aid][1] || 0) : (+lastNilai(aid, d) || 0);
   const nv = String(Math.max(0, base + dv));
   const was = !!day[aid];
-  if (was) day[aid][1] = nv; else day[aid] = [D.nowHM(), nv];
+  setMark(d, aid, 'y', was ? day[aid][0] : D.nowHM(), nv);
   enqueue({ d, a: aid, c: true, v: nv });
   marksChanged(); afterMarkChange(aid, true, was);
 }
-function afterMarkChange(aid, checked, silent) {
+function afterMarkChange(aid, checked, silent, cross) {
   patchRow(aid);
   const row = $(`#tdList .amal[data-a="${aid}"]`);
-  if (row && checked && !silent) { row.classList.add('bump'); setTimeout(() => row.classList.remove('bump'), 180); }
+  if (row && checked && !silent) { row.classList.add(cross ? 'bumpx' : 'bump'); setTimeout(() => row.classList.remove('bump', 'bumpx'), 180); }
   if (checked && !silent && navigator.vibrate) { try { navigator.vibrate(8); } catch (e) { } }
   renderTdSummary(); renderTdMonth(); renderTdFilter();
   saveBootSoon();
@@ -357,6 +391,8 @@ function renderAnalisis() {
     <div class="card stat"><div class="stat-top"><span class="stat-lbl">Hari Ditanda</span>${streak && isCur ? `<span class="chip chip--amber chip--plain">${ic('flame')}Streak: ${streak} hari</span>` : ''}</div>
       <div class="stat-row"><span class="stat-num">${R.hariTanda}/${R.hari}</span><span class="stat-meta ok">${konsisten}% konsisten</span></div><div class="bar bar--success"><span style="width:${konsisten}%"></span></div></div>
   </div>`;
+  const AM = S.amalan.filter(x => R.am[x.id]).map(x => ({ nm: x.nama, n: R.am[x.id].n, x: R.am[x.id].x, den: R.am[x.id].den }));
+  h += xCardsHtml({ n: R.n, x: R.x, den: R.den, hari: R.hari, hariLengkap: R.hariLengkap, dow: R.dow }, AM, lbl);
   if (bul) {
     const ym = D.ym(a.y, a.m), prevYm = a.m === 1 ? D.ym(a.y - 1, 12) : D.ym(a.y, a.m - 1), nextYm = a.m === 12 ? D.ym(a.y + 1, 1) : D.ym(a.y, a.m + 1);
     h += `<div class="card mt-24"><div class="cal-head"><div><div class="h-card">Kalendar Konsistensi</div><div class="sub">${lbl} · Paparan harian amalan</div></div>
@@ -364,13 +400,13 @@ function renderAnalisis() {
       ${calendarHtml(ym, P, { start: myStart(), clickable: true })}
       <div class="cal-foot">${calLegend()}<span>Klik mana-mana tarikh untuk lihat & edit</span></div></div>`;
     h += `<div class="grid-cards g-7-5 mt-24"><div class="card"><div class="card-head"><div><div class="h-card">Trend Peratus Harian</div><div class="sub">Prestasi berbanding sasaran ${sg}%</div></div><span class="chip chip--primary chip--plain">${BLN[a.m - 1]} ${a.y}</span></div><div class="chart" id="anTrend"></div></div>
-      <div class="card"><div class="card-head"><div><div class="h-card">Prestasi Mengikut Amalan</div><div class="sub">${Object.keys(R.am).length} amalan sepanjang ${BULAN[a.m - 1]}</div></div><span class="chip chip--primary chip--plain">${Object.keys(R.am).length} Amalan</span></div><div id="anAm"></div></div></div>`;
+      <div class="card"><div class="card-head" style="flex-wrap:wrap"><div><div class="h-card">Prestasi Mengikut Amalan</div><div class="sub">${Object.keys(R.am).length} amalan sepanjang ${BULAN[a.m - 1]} · % = dibuat</div></div>${triLegend()}</div><div id="anAm"></div></div></div>`;
   } else {
     const ty = +S.today.slice(0, 4);
     const mv = BULAN.map((_, i) => { const ym = D.ym(a.y, i + 1); if (ym > S.today.slice(0, 7)) return null; const r = P.range(ym + '-01', D.last(ym)); return r.pct; });
     h += `<div class="card mt-24"><div class="card-head"><div><div class="h-card">Peratus Mengikut Bulan</div><div class="sub">Prestasi bulanan sepanjang tahun ${a.y}</div></div><span class="chip chip--primary chip--plain">Purata tahun: ${fmtPct(R.pct)}</span></div>${mbarsHtml(mv, a.y === ty ? +S.today.slice(5, 7) - 1 : -1)}</div>`;
     h += `<div class="grid-cards g-7-5 mt-24"><div class="card"><div class="card-head"><div><div class="h-card">Trend Bulanan</div><div class="sub">Purata bulanan berbanding sasaran ${sg}%</div></div><span class="chip chip--primary chip--plain">${a.y}</span></div><div class="chart" id="anTrend"></div></div>
-      <div class="card"><div class="card-head"><div><div class="h-card">Prestasi Mengikut Amalan</div><div class="sub">Sepanjang tahun ${a.y}</div></div><span class="chip chip--primary chip--plain">${Object.keys(R.am).length} Amalan</span></div><div id="anAm"></div></div></div>`;
+      <div class="card"><div class="card-head" style="flex-wrap:wrap"><div><div class="h-card">Prestasi Mengikut Amalan</div><div class="sub">Sepanjang tahun ${a.y} · % = dibuat</div></div>${triLegend()}</div><div id="anAm"></div></div></div>`;
     a._mv = mv;
   }
   h += `<div class="card mt-24" id="anHist"></div>`;
@@ -378,14 +414,13 @@ function renderAnalisis() {
   // Carta trend
   if (bul) {
     const ym = D.ym(a.y, a.m), days = D.range(ym + '-01', D.last(ym));
-    const pts = days.map(d => { const x = R.per[d]; return { lbl: D.dm(d), v: x ? x.pct : null, tip: [D.long(d), x ? x.pct + '% · ' + x.n + '/' + x.t + ' ditanda' : (d > S.today ? 'Masa hadapan' : 'Tiada rekod')] }; });
+    const pts = days.map(d => { const x = R.per[d]; return { lbl: D.dm(d), v: x ? x.pct : null, tip: [D.long(d), x ? x.pct + '% · ✓ ' + x.n + '/' + x.t + ' dibuat' + (x.x ? ' · ✗ ' + x.x + ' tidak' : '') : (d > S.today ? 'Masa hadapan' : 'Tiada rekod')] }; });
     const n = days.length, ticks = [0, 7, 14, 21, n - 1].filter(i => i < n);
     lineChart($('#anTrend'), pts, { target: sg, ticks, name: 'Trend peratus harian' });
   } else {
     lineChart($('#anTrend'), a._mv.map((v, i) => ({ lbl: BLN[i], v, tip: [BULAN[i] + ' ' + a.y, v === null ? 'Tiada data' : v + '%'] })), { target: sg, name: 'Trend bulanan' });
   }
-  const amRows = S.amalan.filter(x => R.am[x.id]).map(x => ({ nm: x.nama, pct: Math.round(R.am[x.id].n / R.am[x.id].den * 100), sub: R.am[x.id].n + '/' + R.am[x.id].den + ' hari' })).sort((p, q) => q.pct - p.pct);
-  $('#anAm').innerHTML = amRows.length ? hbarsHtml(amRows) : '<div class="chart-empty">Tiada data untuk tempoh ini.</div>';
+  $('#anAm').innerHTML = amStackHtml(AM.slice().sort((p, q) => q.n / q.den - p.n / p.den || q.x - p.x));
   a.page = 1;
   renderHist(); memoMark('analisis');
 }
@@ -399,7 +434,10 @@ function histRows() {
     actOn(d).forEach(x => {
       if (a.am && x.id !== a.am) return;
       if (a.q && x.nama.toLowerCase().indexOf(a.q.toLowerCase()) < 0) return;
-      rows.push({ d, a: x, m: (S.marks[d] || {})[x.id] });
+      const m = (S.marks[d] || {})[x.id], xh = m ? undefined : (S.tidak[d] || {})[x.id];
+      const st = m ? 'y' : xh !== undefined ? 'x' : 'b';
+      if (a.st && a.st !== st) return;
+      rows.push({ d, a: x, m, xh, st });
     });
   }
   return rows;
@@ -413,19 +451,20 @@ function renderHist() {
   el.innerHTML = `<div class="card-head" style="flex-wrap:wrap"><div><div class="h-card">Sejarah Rekod Amalan</div><div class="sub">Senarai terperinci penandaan harian anda</div></div>
     <div class="head-tools"><div class="search"><svg class="ic" viewBox="0 0 24 24">${IC.search}</svg><input class="input" id="anQ" placeholder="Cari amalan…" value="${esc(a.q)}" aria-label="Cari amalan"></div>
     <select class="select select--sm" id="anAmSel" aria-label="Tapis amalan"><option value="">Semua Amalan</option>${S.amalan.map(x => `<option value="${x.id}" ${a.am === x.id ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select>
+    <select class="select select--sm" id="anStSel" aria-label="Tapis status"><option value="">Semua Status</option><option value="y" ${a.st === 'y' ? 'selected' : ''}>✓ Dibuat</option><option value="x" ${a.st === 'x' ? 'selected' : ''}>✗ Tidak dibuat</option><option value="b" ${a.st === 'b' ? 'selected' : ''}>Belum ditanda</option></select>
     <input type="date" class="input select--sm" id="anDate" value="${esc(a.d)}" max="${S.today}" aria-label="Tapis tarikh" style="width:auto"></div></div>
     <div class="tbl-wrap inset"><table class="tbl"><thead><tr><th>Tarikh</th><th>Amalan</th><th>Status</th><th>Ditandakan Pada</th><th class="r">Tindakan</th></tr></thead><tbody>
-    ${view.length ? view.map(r => `<tr><td class="num">${D.short(r.d)}</td><td>${esc(r.a.nama)}${r.m && r.m[1] && r.a.unit ? ` <span class="muted small">(${esc(r.a.unit)} ${esc(r.m[1])})</span>` : ''}</td><td>${r.m ? '<span class="chip chip--success chip--sm chip--plain">Lengkap</span>' : '<span class="chip chip--primary chip--sm chip--plain">Tidak</span>'}</td><td class="num muted">${r.m ? esc(D.time(r.m[0]) || '✓') : '—'}</td><td class="r"><button class="act-link" data-act="cal-go" data-d="${r.d}">Edit</button></td></tr>`).join('')
+    ${view.length ? view.map(r => `<tr><td class="num">${D.short(r.d)}</td><td>${esc(r.a.nama)}${r.m && r.m[1] && r.a.unit ? ` <span class="muted small">(${esc(r.a.unit)} ${esc(r.m[1])})</span>` : ''}</td><td>${r.st === 'y' ? `<span class="chip chip--success chip--sm chip--plain">${ic('check')}Dibuat</span>` : r.st === 'x' ? `<span class="chip chip--danger chip--sm chip--plain">${ic('x')}Tidak dibuat</span>` : '<span class="chip chip--slate chip--sm chip--plain">Belum ditanda</span>'}</td><td class="num muted">${r.m ? esc(D.time(r.m[0]) || '✓') : r.xh ? esc(D.time(r.xh)) : '—'}</td><td class="r"><button class="act-link" data-act="cal-go" data-d="${r.d}">Edit</button></td></tr>`).join('')
       : '<tr><td colspan="5" class="empty">Tiada rekod sepadan dengan tapisan.</td></tr>'}
     </tbody></table></div>
     <div class="tbl-foot"><span>Menunjukkan ${rows.length ? (a.page - 1) * per + 1 : 0}–${Math.min(rows.length, a.page * per)} daripada ${rows.length} rekod</span>${pagerHtml(a.page, pages, 'an-page')}</div>`;
   if (keep) { const q = $('#anQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 function anCsv() {
-  const a = S.an, saved = { q: a.q, am: a.am, d: a.d }; a.q = ''; a.am = ''; a.d = '';
+  const a = S.an, saved = { q: a.q, am: a.am, d: a.d, st: a.st }; a.q = ''; a.am = ''; a.d = ''; a.st = '';
   const rows = histRows(); Object.assign(a, saved);
   const lbl = a.mode === 'bulanan' ? BLN[a.m - 1] + '_' + a.y : 'Tahun_' + a.y;
-  downloadCsv(`Mutabaah_${S.me.nick}_${lbl}.csv`, [['Tarikh', 'Hari', 'Amalan', 'Kategori', 'Status', 'Masa Ditanda', 'Nilai']].concat(rows.map(r => [r.d, HARI[D.dow(r.d)], r.a.nama, r.a.kategori, r.m ? 'Lengkap' : 'Tidak', r.m && r.m[0] ? r.m[0].slice(0, 2) + ':' + r.m[0].slice(2) : '', r.m ? r.m[1] || '' : ''])));
+  downloadCsv(`Mutabaah_${S.me.nick}_${lbl}.csv`, [['Tarikh', 'Hari', 'Amalan', 'Kategori', 'Status', 'Masa Ditanda', 'Nilai']].concat(rows.map(r => [r.d, HARI[D.dow(r.d)], r.a.nama, r.a.kategori, r.st === 'y' ? 'Dibuat' : r.st === 'x' ? 'Tidak dibuat' : 'Belum ditanda', r.m && r.m[0] ? r.m[0].slice(0, 2) + ':' + r.m[0].slice(2) : r.xh ? r.xh.slice(0, 2) + ':' + r.xh.slice(2) : '', r.m ? r.m[1] || '' : ''])));
   toast(rows.length + ' rekod dieksport ke CSV.', 'success');
 }
 
@@ -506,6 +545,8 @@ const ACT = {
   'day-next': () => { if (S.date < S.today) setDate(D.add(S.date, 1)); },
   'day-today': () => setDate(S.today),
   toggle: (el, ev) => { if (ev.target.closest('.stepper')) return; toggleMark(el.dataset.a); },
+  tidak: el => markTidak(el.dataset.a),
+  'td-baki-x': () => bakiTidak(),
   step: el => stepNilai(el.dataset.a, +el.dataset.dv),
   'td-filter': el => { S.tdFilter = el.dataset.v; renderTdFilter(); renderTdList(); },
   'cal-go': el => go('tanda', { date: el.dataset.d }),
@@ -561,6 +602,7 @@ function bindGlobal() {
     else if (id === 'anYear') { S.an.y = +t.value; if (S.an.y === +S.today.slice(0, 4) && S.an.m > +S.today.slice(5, 7)) S.an.m = +S.today.slice(5, 7); renderAnalisis(); }
     else if (id === 'anAmSel') { S.an.am = t.value; S.an.page = 1; renderHist(); }
     else if (id === 'anDate') { S.an.d = t.value; S.an.page = 1; renderHist(); }
+    else if (id === 'anStSel') { S.an.st = t.value; S.an.page = 1; renderHist(); }
     else if (id === 'pfOptin') { /* disimpan apabila klik Simpan */ }
     else if (id === 'pfTheme') applyTheme(t.checked ? 'dark' : 'light');
     else if (id === 'dbMonth' || id === 'dbYear') { const f = S.adm.db; f.m = +$('#dbMonth').value; f.y = +$('#dbYear').value; if (f.y === +S.today.slice(0, 4) && f.m > +S.today.slice(5, 7)) f.m = +S.today.slice(5, 7); f.custom = false; renderDashboard(); }
